@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.2 · 2026-12-28 (Q1 decided)
+> **Status:** Draft for review · v0.3 · 2026-12-28 (Q1, Q2 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -269,7 +269,8 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
    - well-specified ideas;
    - technically unrealistic ideas (VISION should say "Reconsider");
    - ideas that already exist (VISION should find the existing solutions);
-   - ideas from different domains (web, ML, data, IoT and others).
+   - ideas across the v1 domains: web, mobile, backend, data, classical ML, deep learning and LLM-based apps (see D8);
+   - at least one hybrid idea with a hardware part, to test the out-of-scope handling.
 2. **Golden blueprints:** hand-written expert blueprints for a subset of the set, with VISION's own blueprint as the first.
 3. **Scoring:** the Section 8 rubric, scored by human reviewers plus automated gate checks.
 4. **Regression:** the benchmark is re-run whenever prompts, models or engines change.
@@ -337,7 +338,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | # | Decision | Suggested default |
 |---|---|---|
 | ~~Q1~~ | ~~**Primary target users for v1**~~ | ✅ **Decided:** students and independent builders. See Section 14, D7 |
-| Q2 | **Domain scope:** software only, or also ML, data, IoT and embedded, and hardware? | Software + ML/data systems for v1; hardware later |
+| ~~Q2~~ | ~~**Domain scope**~~ | ✅ **Decided:** software + ML/data systems. See Section 14, D8 |
 | Q3 | **Product form:** web app, desktop app, CLI, or a mix? | Web app (needed for HOLO's visual and interactive blueprint) |
 | Q4 | **LLM provider strategy:** one provider, several providers, open-weight or self-hosted? (Groq API access is already set up in this environment. Is it intended for VISION?) | Provider-agnostic engine layer, with one default provider to start |
 | Q5 | **Research sources and budget:** which scholarly, code and web search sources are acceptable? | Free scholarly APIs, public code search, one web-search API |
@@ -381,3 +382,40 @@ Each has a suggested default so planning can continue, but each changes the desi
 | **Evaluation (Section 9)** | About 70% of the benchmark ideas will be student or indie-scale projects. Golden blueprints should include at least one capstone project and one solo-builder product. |
 
 **Not in v1 because of this decision:** team workspaces with roles and permissions, enterprise compliance requirements, and integration with corporate tools. These stay possible later because of D1 (Project Model) and Q9.
+
+### D8 — v1 domain scope: software and ML/data systems *(decided 2026-12-28, answers Q2)*
+
+**In scope: project types GENESIS will recognise**
+
+| Project type | Examples |
+|---|---|
+| Web applications | Platforms, dashboards, marketplaces |
+| Mobile applications | Native or cross-platform apps |
+| Backend services & APIs | REST/GraphQL services, integrations, automation |
+| Desktop & CLI tools | Developer tools, utilities |
+| Data systems | Pipelines, analytics, data warehouses, visualisation |
+| Classical ML | Prediction, classification, recommendation, forecasting |
+| Deep learning | Computer vision, speech, NLP models |
+| LLM-based applications | Chatbots, retrieval-augmented generation (RAG), agents, AI features inside apps |
+
+GENESIS tags each project with one or more of these types. The tags decide which ML-specific content is turned on below.
+
+**Out of scope for v1:** IoT, embedded systems, electronics, robotics and mechanical design.
+
+**Hybrid ideas** (for example, an app that reads from a camera on a Raspberry Pi): VISION plans the software and ML parts in full. Each hardware part becomes an **external component** with a defined interface (what data it sends, how often, in what format). Its internal design is listed under §28 as outside VISION's scope. VISION neither refuses the idea nor pretends to design the hardware.
+
+**What ML adds to the design**
+
+| Area | Additions for ML / LLM projects |
+|---|---|
+| **Project Model** | New entities: **Dataset** (source, size, licence, labelling needs, bias notes), **ModelOption** (approach, size, pretrained or trained from scratch), **Metric** (what "good" means, with a target), **Baseline** (the published or simple result to beat), **ExperimentPlan** (what to compare, which ablations, kept at design level). |
+| **GENESIS** | Asks whether ML is actually needed. Many student ideas can be solved by rules or plain software, and saying so is valuable. |
+| **COGNITO** | Explains ML concepts at the user's level, such as overfitting, train/test splits, embeddings and fine-tuning versus RAG. |
+| **ORACLE** | Also searches dataset repositories, model hubs and benchmark results. It records the reported metrics of comparable published work as Baselines. |
+| **VERITAS** | **Data feasibility comes first:** does a suitable dataset exist, can it legally be used, and is it big and clean enough? It checks that the claimed accuracy is realistic against published baselines and flags ethics, bias and privacy risks. |
+| **ATLAS** | Designs the data pipeline, the training and inference split, model serving, and the monitoring needed for model quality drift. For LLM apps, it compares the options: prompting, RAG, fine-tuning, or a combination. |
+| **QUANTUM** | Estimates GPU and compute time for training, cost per inference or per token for LLM APIs, and labelling effort, with free compute options for students. |
+| **§19 Database design** | Extended to **data design**: dataset structure, feature definitions, vector stores where used. |
+| **§20 Interfaces** | Includes model input/output contracts and prompt and response contracts for LLM components (design level). |
+| **§27 Testing & evaluation** | Includes **ML evaluation**: offline metrics, comparison with baselines, error analysis, and evaluation of LLM output quality. |
+| **Boundary** | VISION **designs** experiments and training plans. It does **not** train models, run experiments, download datasets for the user or write training code. |
