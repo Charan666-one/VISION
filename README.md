@@ -1,2 +1,25 @@
-# VISION
-PROJECT VISION Understand. Investigate. Validate. Architect. Evolve. Engineering Ideas into Validated Systems.
+# PROJECT VISION
+
+**Understand. Investigate. Validate. Architect. Decide. Evolve.**
+*Engineering Ideas into Validated Systems.*
+
+PROJECT VISION is an AI-powered **Engineering Planning and Decision Intelligence Platform**. It turns raw project ideas into validated, structured and easy-to-follow **engineering blueprints**.
+
+VISION works *before* development starts. It does **not** write code, generate repositories or act as a development agent. Its job ends with a blueprint detailed enough for an independent engineering team to build from.
+
+## Status
+
+**Phase 0: planning.** No implementation code yet.
+
+## Documents
+
+- [Product Definition](docs/PRODUCT_DEFINITION.md): what VISION is and is not, its engines, the 28-section blueprint, and the boundary between planning and implementation.
+- [Phase 0 Plan](docs/PHASE_0_PLAN.md): foundational design decisions, the Project Model, engine contracts, workflow, quality model, MVP options and open decisions.
+
+## Engines
+
+GENESIS · COGNITO · ORACLE · VERITAS · NEXUS · ATLAS · QUANTUM · HOLO · EVOLVE · VISION CORE
+
+## License
+
+MIT. See [LICENSE](LICENSE).

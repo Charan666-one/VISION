@@ -1,0 +1,348 @@
+# PROJECT VISION — Phase 0 Plan (Plan Before We Build)
+
+> **Status:** Draft for review · v0.1 · 2026-12-28
+> **Scope:** Planning only. **No code is written in Phase 0.**
+> **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
+
+---
+
+## 0. Summary
+
+Phase 0 produces the **design of VISION itself**. It rests on six foundational decisions (Section 2), a conceptual **Project Model** (Section 3), contracts for each engine (Section 4), the workflow (Section 6), concrete boundary enforcement (Section 7) and a way to measure blueprint quality (Sections 8–9). It ends with a list of decisions that only you can make (Section 13).
+
+**Method: VISION's first blueprint is VISION itself.** We will write VISION's own design in VISION's 28-section blueprint template. This puts the template under real pressure early, and it gives us a hand-written reference ("golden") blueprint to judge the generated ones against later.
+
+---
+
+## 1. What Phase 0 Must Answer
+
+1. What is the single source of truth that keeps 28 sections consistent with each other?
+2. What exactly does each engine read, write and own, and where does its responsibility stop?
+3. In what order do the engines run, and where does the user step in to confirm or decide?
+4. How is the planning-vs-implementation boundary *enforced*, not just stated?
+5. How do we know a blueprint is good?
+6. What is the smallest version of VISION that proves the concept (the MVP)?
+
+---
+
+## 2. Foundational Design Decisions
+
+These are the structural choices everything else depends on. We should agree on them before detailing anything further.
+
+### D1 — One Project Model; the blueprint is a projection of it
+VISION does not *write* 28 separate documents. It maintains **one structured, versioned Project Model**: a typed graph of requirements, components, assumptions, risks, decisions and so on. Each blueprint section is a **rendered view** of that model.
+*Why:* if the architecture (§13) and the dependency graph (§16) both come from the same component entities, they cannot contradict each other. Consistency comes from the structure, not from proofreading.
+
+### D2 — Engines communicate only through the Project Model ("blackboard" pattern)
+Engines never call each other directly. Each one reads a slice of the model and **proposes** changes. VISION CORE validates each proposal and commits it.
+*Why:* engines stay independent and replaceable, every change has a known author, and CORE can enforce consistency and boundary rules in one place.
+
+### D3 — Evidence or label
+Every factual claim is either **linked to retrieved evidence** (a URL, DOI, repository or dataset, with the date it was retrieved) or **explicitly labelled** as an *assumption*, an *inference* or an *estimate*.
+*Why:* the biggest threat to VISION's credibility is invented research (non-existent papers, wrong benchmarks). ORACLE may cite only sources it actually fetched, never sources recalled from model memory.
+
+### D4 — Human checkpoints at decision points
+VISION is a decision-*support* platform, so the user confirms the problem understanding, the feasibility verdict and the key architecture and technology decisions. VISION recommends; the user decides.
+*Why:* a blueprint built on a misread idea is worse than no blueprint.
+
+### D5 — Every change shows its consequences (impact propagation)
+Because the model is a graph, a change such as "drop real-time sync" or "switch to on-device inference" can be traced to every requirement, component, estimate and risk it affects. The affected items are marked stale and only the engines responsible for them run again.
+*Why:* this is how VISION delivers "show the consequences of design changes" and "compare alternative project configurations" (Activity F).
+
+### D6 — The boundary is enforced by design, not by request
+VISION has **no code execution environment for user projects, no repository write access and no deployment integrations**. Integrations are read-only research sources. Output passes a boundary check before it is committed (Section 7).
+*Why:* if a capability does not exist, the product cannot drift into it.
+
+---
+
+## 3. The Project Model (Conceptual)
+
+> This is a conceptual model, not a database schema. The formal specification is Phase 0 deliverable **P0-2**.
+
+### 3.1 Common envelope (carried by every entity)
+| Field | Meaning |
+|---|---|
+| `id`, `type`, `version` | Identity and history |
+| `produced_by` | Which engine or the user created or last changed it |
+| `provenance` | Evidence links, or the label *assumption* / *inference* / *estimate* |
+| `confidence` | Low / Medium / High, with a short justification |
+| `status` | Draft · Proposed · Confirmed by user · Stale · Rejected |
+| `links` | Typed relations to other entities |
+
+### 3.2 Entity types
+| Group | Entities | Mainly produced by |
+|---|---|---|
+| Intent | Idea (raw input), Problem, Objective, Outcome, UserPersona | GENESIS |
+| Requirements | FunctionalRequirement, NonFunctionalRequirement (with measurable target), Constraint | GENESIS, QUANTUM |
+| Knowledge | Concept, Prerequisite, GlossaryTerm | COGNITO |
+| Evidence | Source, ExistingSolution, Approach, Limitation | ORACLE |
+| Validation | Assumption (unverified / validated / invalidated), FeasibilityFinding, DifferentiationPoint, Risk | VERITAS |
+| Architecture | Component, Responsibility, Interface, DataEntity, DataStore, InfrastructureElement | ATLAS |
+| Relations | Dependency, DataFlow | NEXUS |
+| Analysis | Estimate (value + range + method + assumptions), TechnologyOption, Criterion, Score | QUANTUM |
+| Decisions | Decision (options, criteria, choice, rationale; ADR-style) | ATLAS / QUANTUM / user |
+| Exploration | ArchitectureVariant, Enhancement, ImpactReport | EVOLVE |
+| Plan | Milestone, WorkPackage, TestStrategyItem | NEXUS, QUANTUM, VERITAS |
+| Meta | OpenQuestion (raised by any engine) | all engines → CORE |
+
+### 3.3 Traceability chains (checked by CORE)
+- **Problem → Objective → Requirement → Component → Interface → Test strategy item**
+- **Claim → Source** (or an explicit label)
+- **Decision → Options → Criteria → Evidence / Estimates**
+- **Risk → affected Components / Assumptions → Mitigation**
+- **Milestone → Components → Dependencies** (the roadmap order must respect the dependency graph)
+
+---
+
+## 4. Engine Contracts
+
+Each engine is defined by what it **reads**, what it **writes**, the blueprint sections it **owns**, and what it must **never** do.
+
+### GENESIS — Understanding & Reconstruction
+- **Reads:** the raw Idea and the user's answers.
+- **Writes:** Problem, Objectives, Outcomes, UserPersonas, Functional and Non-Functional Requirements (draft), Constraints, OpenQuestions (missing information).
+- **Owns:** §1–§6.
+- **Techniques:** structured interviewing (asks the fewest questions that resolve the most ambiguity), separating the problem from the proposed solution, extracting requirements and assigning priorities (MoSCoW).
+- **Never:** silently fills gaps. Anything inferred is marked as an *assumption*.
+
+### COGNITO — Knowledge & Concepts
+- **Reads:** Requirements, the candidate domain, the user's stated skill level.
+- **Writes:** Concepts, Prerequisites, GlossaryTerms, each linked to the components or requirements that need them.
+- **Owns:** §7–§8.
+- **Never:** turns explanations into step-by-step implementation tutorials.
+
+### ORACLE — Research
+- **Reads:** Problem, Requirements, Concepts.
+- **Writes:** Sources, ExistingSolutions, Approaches, Limitations, each with a retrieval record.
+- **Owns:** §9.
+- **Sources (to be confirmed, see Q5):** scholarly indexes (for example arXiv, Semantic Scholar, OpenAlex), public code hosting search, package registries, general web search.
+- **Never:** cites anything it did not retrieve during the session. It reports "no evidence found" rather than fabricating.
+
+### VERITAS — Validation
+- **Reads:** everything GENESIS and ORACLE produced; later, ATLAS and QUANTUM outputs.
+- **Writes:** Assumption statuses, FeasibilityFindings, a feasibility verdict (*Proceed* / *Proceed with changes* / *Reconsider*), DifferentiationPoints, Risks, TestStrategyItems.
+- **Owns:** §10–§12, §23, §27.
+- **Never:** gives a verdict without its reasoning, the evidence behind it and a confidence level.
+
+### ATLAS — Architecture
+- **Reads:** Requirements, Constraints, Feasibility findings, Approaches.
+- **Writes:** Components, Responsibilities, Interfaces, DataEntities, DataStores, InfrastructureElements, TechnologyOptions, architecture Decisions.
+- **Owns:** §13–§15, §18–§21.
+- **Never:** produces runnable source code, executable migrations or deployable infrastructure configuration. Interface contracts and schemas are design-level only.
+
+### NEXUS — Relationships & Dependencies
+- **Reads:** the Architecture entities.
+- **Writes:** Dependencies, DataFlows, Milestones and WorkPackages ordered by dependency (critical path).
+- **Owns:** §16–§17, §26 (roadmap ordering).
+- **Never:** changes the architecture itself. It flags cycles and orphaned components to ATLAS.
+
+### QUANTUM — Quantitative Analysis
+- **Reads:** Components, Infrastructure, NFR targets, TechnologyOptions.
+- **Writes:** Estimates (effort, infrastructure, cost, performance) as **ranges with method and assumptions**, Scores against weighted Criteria, sensitivity analysis showing which assumptions move the result most.
+- **Owns:** §22; co-owns §12, §18, §21, §26.
+- **Techniques:** three-point (PERT) estimation, Monte Carlo ranges where useful, back-of-envelope capacity models, weighted decision matrices.
+- **Never:** gives single-point estimates without uncertainty. Note: QUANTUM's internal calculations are VISION's own analysis. They do not implement the user's project.
+
+### HOLO — Visual Representation
+- **Reads:** the whole Project Model.
+- **Writes:** nothing to the model. It renders architecture diagrams, dependency graphs, DFDs, ER diagrams, roadmap timelines and risk matrices.
+- **Owns:** the visual layer of every section.
+- **Never:** draws something that is not in the model. Diagrams are views, never a second source of truth.
+
+### EVOLVE — Improvement & Exploration
+- **Reads:** the whole model.
+- **Writes:** ArchitectureVariants, Enhancements, ImpactReports (what changes if a variant or enhancement is adopted).
+- **Owns:** §24–§25.
+- **Never:** applies a change itself. The user adopts or rejects it, and CORE propagates the change.
+
+### VISION CORE — Orchestration & Consistency
+- **Responsibilities:** runs the workflow, validates and commits engine proposals, enforces traceability (Section 3.3) and boundary rules (Section 7), propagates changes, gathers OpenQuestions (§28), assembles and exports the blueprint.
+- **Never:** lets an engine write outside its contract.
+
+---
+
+## 5. Blueprint Section Ownership Matrix
+
+| § | Section | Owner | Contributors | Built mainly from |
+|---|---|---|---|---|
+| 1 | Project overview | GENESIS | CORE (final synthesis) | Problem, Objectives |
+| 2 | Problem statement | GENESIS | — | Problem |
+| 3 | Objectives & outcomes | GENESIS | — | Objective, Outcome |
+| 4 | Target users | GENESIS | ORACLE | UserPersona |
+| 5 | Functional requirements | GENESIS | VERITAS | FunctionalRequirement |
+| 6 | Non-functional requirements | GENESIS | QUANTUM (measurable targets) | NonFunctionalRequirement |
+| 7 | Technical domain explanation | COGNITO | ORACLE | Concept |
+| 8 | Knowledge prerequisites | COGNITO | — | Prerequisite |
+| 9 | Existing solution research | ORACLE | — | Source, ExistingSolution |
+| 10 | Differentiation analysis | VERITAS | ORACLE | DifferentiationPoint |
+| 11 | Assumptions & constraints | VERITAS | GENESIS | Assumption, Constraint |
+| 12 | Technical feasibility | VERITAS | QUANTUM | FeasibilityFinding |
+| 13 | System architecture | ATLAS | HOLO | Component, InfrastructureElement |
+| 14 | Component decomposition | ATLAS | — | Component |
+| 15 | Component responsibilities | ATLAS | — | Responsibility |
+| 16 | Dependency graph | NEXUS | HOLO | Dependency |
+| 17 | Data-flow diagrams | NEXUS | HOLO | DataFlow |
+| 18 | Technology evaluation | ATLAS | QUANTUM, ORACLE | TechnologyOption, Score, Decision |
+| 19 | Database design | ATLAS | HOLO | DataEntity, DataStore |
+| 20 | API & interface specs | ATLAS | — | Interface |
+| 21 | Infrastructure requirements | ATLAS | QUANTUM | InfrastructureElement, Estimate |
+| 22 | Resource & cost estimates | QUANTUM | — | Estimate |
+| 23 | Risk analysis | VERITAS | QUANTUM | Risk |
+| 24 | Alternative architectures | EVOLVE | ATLAS, QUANTUM | ArchitectureVariant, ImpactReport |
+| 25 | Recommended features | EVOLVE | VERITAS | Enhancement |
+| 26 | Implementation roadmap | NEXUS | QUANTUM | Milestone, WorkPackage |
+| 27 | Testing & evaluation strategy | VERITAS | ATLAS | TestStrategyItem |
+| 28 | Open questions | CORE | all engines | OpenQuestion |
+
+**"Not applicable" policy:** a section can be marked N/A only with a one-line justification. For example, §19 for a stateless tool: "No persistent data; all state is transient." An empty section with no explanation counts as an incomplete blueprint.
+
+---
+
+## 6. Workflow
+
+```mermaid
+flowchart TD
+    A[Raw idea] --> G[GENESIS: understand and rebuild]
+    G --> Q1{Checkpoint 1<br/>User confirms the<br/>idea baseline}
+    Q1 -- revise --> G
+    Q1 -- confirmed --> P1[COGNITO: concepts]
+    Q1 -- confirmed --> P2[ORACLE: research]
+    P1 --> V[VERITAS: validate assumptions,<br/>feasibility and differentiation]
+    P2 --> V
+    V --> Q2{Checkpoint 2<br/>Feasibility verdict}
+    Q2 -- reconsider --> G
+    Q2 -- proceed --> AT[ATLAS: architecture]
+    AT --> NX[NEXUS: dependencies and data flows]
+    NX --> QU[QUANTUM: estimates and scoring]
+    QU --> Q3{Checkpoint 3<br/>Key architecture and<br/>technology decisions}
+    Q3 -- change --> AT
+    Q3 -- decided --> EV[EVOLVE: alternatives and enhancements]
+    EV --> Q4{Checkpoint 4<br/>Adopt or reject<br/>proposals}
+    Q4 -- adopt --> AT
+    Q4 -- done --> C[CORE: consistency audit,<br/>VERITAS risks and test strategy,<br/>NEXUS roadmap]
+    C --> H[HOLO: render]
+    H --> B[Engineering Blueprint export]
+```
+
+**Workflow rules**
+- **Checkpoints are the points where the user decides.** Between checkpoints, engines work on their own.
+- **Iteration is normal.** Any change after a checkpoint goes through impact propagation (D5): affected entities are marked stale and only the engines that own them run again.
+- **A "Reconsider" verdict is a valid outcome, not a failure.** Showing early that an idea is not feasible, or already exists, is valuable on its own.
+- **Exit rule:** the blueprint can be exported only when the quality gates in Section 8 pass, or when each failing gate is acknowledged and listed under §28.
+
+---
+
+## 7. Enforcing the Boundary
+
+| Mechanism | What it does |
+|---|---|
+| **No capability** | No sandbox runs user-project code; no repository write or deployment integrations. Research integrations are read-only. |
+| **Artefact allowlist** | Allowed output types: prose, tables, diagrams, conceptual and logical schemas, interface contracts, pseudocode, formulas, decision records. |
+| **Design-artefact labelling** | Every code-shaped artefact is marked *"Design artefact, not for direct execution"*. |
+| **Pseudocode first** | Algorithms are explained in pseudocode or formulas. Language-specific snippets are allowed only where they clarify an interface, and are kept short. |
+| **Boundary check in CORE** | Before committing, CORE flags output that looks like implementation (complete files, build configuration, executable migrations, long blocks of language-specific code) and sends it back to the engine to be reduced to design level. |
+| **Refusal with a hand-off** | If the user asks VISION to "now write the code", VISION explains its scope and offers the blueprint export as the hand-off to the implementation team. |
+
+---
+
+## 8. Blueprint Quality Model
+
+A blueprint is judged on six dimensions. The automated gates run in CORE; the rest are rubric-based.
+
+| Dimension | Gate / measure |
+|---|---|
+| **Completeness** | All 28 sections are present; N/A is justified; every Component has responsibilities and interfaces. |
+| **Consistency** | Every traceability chain in Section 3.3 resolves. There are no orphan components, no requirement left unaddressed, no dependency cycles left unexplained, and the roadmap order respects the dependencies. |
+| **Evidence** | Share of factual claims backed by retrieved sources; zero unlabelled unsupported claims. |
+| **Decision traceability** | Every technology or architecture choice has a Decision record with options, criteria and rationale. |
+| **Honest uncertainty** | Every estimate is a range with its assumptions; key unknowns appear in §28. |
+| **Specificity** | The content is specific to *this* project. Generic text that would fit any project is penalised (rubric item plus a "swap test"). |
+
+**The independent team test (main acceptance test):** give the blueprint to engineers who were not part of the session. Without contacting the author, they must be able to explain the system, list what they would build first, and identify what is still undecided.
+
+---
+
+## 9. Evaluation Plan (designed now, run once VISION exists)
+
+1. **Benchmark set of ideas** (about 20–30), covering:
+   - vague one-liners;
+   - well-specified ideas;
+   - technically unrealistic ideas (VISION should say "Reconsider");
+   - ideas that already exist (VISION should find the existing solutions);
+   - ideas from different domains (web, ML, data, IoT and others).
+2. **Golden blueprints:** hand-written expert blueprints for a subset of the set, with VISION's own blueprint as the first.
+3. **Scoring:** the Section 8 rubric, scored by human reviewers plus automated gate checks.
+4. **Regression:** the benchmark is re-run whenever prompts, models or engines change.
+
+---
+
+## 10. Risks to VISION Itself
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Invented research or citations | Destroys trust | D3 evidence-or-label; ORACLE cites only what it retrieved; links are checked |
+| Generic blueprints that read the same for every project | No real value | Specificity rubric, swap test, GENESIS clarification loop |
+| Contradictions between sections | Blueprint is unusable | D1 single Project Model plus CORE consistency gates |
+| Overconfident estimates | Bad decisions | Ranges, sensitivity analysis, assumptions stated |
+| Drift back into code generation | Wrong product | D6 no capability plus boundary check plus positioning |
+| High LLM cost or latency per blueprint (28 sections, many engine calls) | Product too expensive or slow | Section-level caching, stale-only recomputation, using smaller models where they suffice |
+| Ideas too vague to plan | Blueprint built on guesses | Clarification checkpoint; a "minimum viable idea" threshold before going further |
+| Confidentiality of user ideas | Users won't trust it with real projects | Clear data policy; research queries never include more of the idea than needed |
+| Quality is hard to measure | No way to improve | Section 9 evaluation plan, defined before building |
+
+---
+
+## 11. MVP Scope Options
+
+| Option | Description | Advantages | Disadvantages |
+|---|---|---|---|
+| **A — Thin and wide** *(recommended)* | All 10 engines at basic depth; all 28 sections generated, some shallow | Proves the Project Model and consistency across the whole blueprint; the core promise is visible on day one | Some sections are shallow at first |
+| **B — Deep and narrow** | Only Understanding, Research and Validation (§1–§12) done to a high standard | Highest quality on the most differentiating part | No architecture yet, so the "blueprint" promise is unmet; the Project Model is not tested end to end |
+| **C — Conversational first** | A chat-style planning assistant that builds the model as you talk; export comes later | Fastest to show | Risks becoming "just a chatbot"; consistency guarantees come late |
+
+**Recommendation: A.** VISION's distinguishing value is a *complete, consistent, traceable* blueprint, and only Option A tests that early. Depth can then be added engine by engine.
+
+---
+
+## 12. Phase 0 Deliverables & Sequence
+
+| ID | Deliverable | Depends on | Done when |
+|---|---|---|---|
+| P0-1 | Product Definition | — | ✅ `PRODUCT_DEFINITION.md` agreed |
+| P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities |
+| P0-3 | Engine contract specification: inputs, outputs, failure modes, prompting and retrieval strategy | P0-2 | Each engine fits on one page; no ownership overlaps |
+| P0-4 | Blueprint template specification: per-section required content, rendering rules, N/A policy, export formats | P0-2 | Template reviewed against two sample ideas |
+| P0-5 | Workflow & checkpoint specification, including impact propagation | P0-3 | All of Section 6 specified, including failure and retry paths |
+| P0-6 | Evidence & research policy: allowed sources, citation format, credibility scoring | P0-3 | Approved source list (see Q5) |
+| P0-7 | Boundary policy: allowlist, checks, refusal and hand-off behaviour | P0-1 | Test cases written for the boundary check |
+| P0-8 | Quality & evaluation plan: rubric, benchmark ideas, golden-blueprint protocol | P0-4 | Benchmark list and rubric frozen |
+| P0-9 | **VISION's own blueprint** (dogfooding): VISION's architecture, technology stack, LLM strategy, storage, UI, cost | P0-2 to P0-8 | All 28 sections complete; passes the independent team test |
+| P0-10 | Build roadmap for Phase 1+ | P0-9 | Milestones, ordered by dependency, with effort ranges |
+
+**After Phase 0, at a high level (to be refined in P0-10):**
+- Phase 1: Project Model and CORE, plus GENESIS.
+- Phase 2: ORACLE, VERITAS and COGNITO.
+- Phase 3: ATLAS, NEXUS and QUANTUM.
+- Phase 4: HOLO and EVOLVE, plus export.
+- Phase 5: evaluation and hardening.
+
+Implementation starts only after P0-9 is approved.
+
+---
+
+## 13. Open Decisions for You
+
+Each has a suggested default so planning can continue, but each changes the design.
+
+| # | Decision | Suggested default |
+|---|---|---|
+| Q1 | **Primary target users for v1:** students and academic projects, independent developers and founders, or professional engineering teams? | Students and independent builders first: high need, tolerant of a v1 |
+| Q2 | **Domain scope:** software only, or also ML, data, IoT and embedded, and hardware? | Software + ML/data systems for v1; hardware later |
+| Q3 | **Product form:** web app, desktop app, CLI, or a mix? | Web app (needed for HOLO's visual and interactive blueprint) |
+| Q4 | **LLM provider strategy:** one provider, several providers, open-weight or self-hosted? (Groq API access is already set up in this environment. Is it intended for VISION?) | Provider-agnostic engine layer, with one default provider to start |
+| Q5 | **Research sources and budget:** which scholarly, code and web search sources are acceptable? | Free scholarly APIs, public code search, one web-search API |
+| Q6 | **Blueprint export formats:** Markdown, PDF, DOCX, interactive web page? | Interactive web page + Markdown + PDF |
+| Q7 | **MVP shape:** Option A, B or C from Section 11 | A — thin and wide |
+| Q8 | **Interaction depth:** how many checkpoints and questions are acceptable before a user loses patience? | 4 checkpoints; GENESIS asks at most about 7 questions per round |
+| Q9 | **Collaboration:** single user only, or shared team workspaces in v1? | Single user in v1; the Project Model is designed with sharing in mind |
+| Q10 | **Targets per blueprint:** acceptable time and cost to generate one full blueprint | To be set during P0-9 (QUANTUM-style estimate) |
