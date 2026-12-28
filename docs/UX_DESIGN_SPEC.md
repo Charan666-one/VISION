@@ -526,3 +526,7 @@ The brief's UI phases put GENESIS in Phase 2, but the walking skeleton (D13) nee
 | U3 | **Muted text colour** | Use `#7A889C` instead of `#69778A` (accessibility) |
 | U4 | **File attachments at idea input** | Not in v1 (text and links only); future enhancement |
 | U5 | **Where the visual mockups are made** | A design tool canvas, or a coded clickable prototype in the repository |
+
+---
+
+**Prototype:** the coded mockups of the landing hero, Project Overview, GENESIS perception and Architecture workspace are in [`prototype/`](../prototype/README.md).
