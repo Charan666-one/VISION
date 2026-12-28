@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.3 · 2026-12-28 (Q1, Q2 decided)
+> **Status:** Draft for review · v0.4 · 2026-12-28 (Q1–Q3 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -339,7 +339,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 |---|---|---|
 | ~~Q1~~ | ~~**Primary target users for v1**~~ | ✅ **Decided:** students and independent builders. See Section 14, D7 |
 | ~~Q2~~ | ~~**Domain scope**~~ | ✅ **Decided:** software + ML/data systems. See Section 14, D8 |
-| Q3 | **Product form:** web app, desktop app, CLI, or a mix? | Web app (needed for HOLO's visual and interactive blueprint) |
+| ~~Q3~~ | ~~**Product form**~~ | ✅ **Decided:** web app. See Section 14, D9 |
 | Q4 | **LLM provider strategy:** one provider, several providers, open-weight or self-hosted? (Groq API access is already set up in this environment. Is it intended for VISION?) | Provider-agnostic engine layer, with one default provider to start |
 | Q5 | **Research sources and budget:** which scholarly, code and web search sources are acceptable? | Free scholarly APIs, public code search, one web-search API |
 | Q6 | **Blueprint export formats:** Markdown, PDF, DOCX, interactive web page? | Interactive web page + Markdown + PDF |
@@ -419,3 +419,31 @@ GENESIS tags each project with one or more of these types. The tags decide which
 | **§20 Interfaces** | Includes model input/output contracts and prompt and response contracts for LLM components (design level). |
 | **§27 Testing & evaluation** | Includes **ML evaluation**: offline metrics, comparison with baselines, error analysis, and evaluation of LLM output quality. |
 | **Boundary** | VISION **designs** experiments and training plans. It does **not** train models, run experiments, download datasets for the user or write training code. |
+
+### D9 — v1 product form: web app *(decided 2026-12-28, answers Q3)*
+
+**Why a web app:** HOLO's diagrams need to be interactive, the checkpoints need a proper user interface, and students and solo builders can use it without installing anything. It also suits Option A (thin and wide), because the whole blueprint can be browsed in one place.
+
+**Main screens (conceptual; the detailed design is part of P0-9)**
+
+| # | Screen | Purpose | Engines behind it |
+|---|---|---|---|
+| 1 | **Projects** | List of the user's projects with their stage and blueprint completeness | CORE |
+| 2 | **Idea intake** | Free-text idea plus optional context: deadline, team size, skill level | GENESIS |
+| 3 | **Clarification** | Guided questions with example answers; ends at Checkpoint 1 (idea baseline) | GENESIS, COGNITO |
+| 4 | **Research & validation** | Existing solutions, sources, assumptions, and the feasibility verdict at Checkpoint 2 | ORACLE, VERITAS |
+| 5 | **Architecture workspace** | Interactive architecture, dependency and data-flow diagrams, plus decision records at Checkpoint 3 | ATLAS, NEXUS, QUANTUM, HOLO |
+| 6 | **Explore alternatives** | Side-by-side comparison of variants and enhancements with their impact; adopt or reject at Checkpoint 4 | EVOLVE, QUANTUM |
+| 7 | **Blueprint reader** | All 28 sections, navigable. Traceability links can be clicked (requirement → component → test) and every claim shows its source or label | CORE, HOLO |
+| 8 | **Export** | Report-ready PDF/DOCX, Markdown and a read-only share link | CORE |
+
+**What this decision brings with it**
+- **Long-running work must happen in the background.** A full blueprint takes many engine calls, so the UI shows live progress for each engine and section, and the user can leave and come back.
+- **Accounts and saved projects** are needed from v1, because blueprints build up over several sessions.
+- **A read-only share link** lets students send the blueprint to a supervisor, reviewer or teammate. It is not editing collaboration (Q9 remains open).
+- **Desktop browsers first,** because the diagrams and the blueprint need space. On phones, v1 aims for comfortable reading, not editing.
+- **Accessibility:** every diagram has a text or table equivalent. The Project Model already holds that content (D1).
+
+**Not in v1:** a command-line tool, a desktop app, native mobile apps and IDE plugins. An IDE plugin would also pull VISION towards the coding workflow that the boundary rules out.
+
+**Still open and decided in P0-9:** the technology stack for the web app itself.
