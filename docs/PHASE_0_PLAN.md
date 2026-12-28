@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.6 · 2026-12-28 (Q1–Q5 decided)
+> **Status:** Draft for review · v0.7 · 2026-12-28 (Q1–Q6 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -342,7 +342,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q3~~ | ~~**Product form**~~ | ✅ **Decided:** web app. See Section 14, D9 |
 | ~~Q4~~ | ~~**LLM provider strategy**~~ | ✅ **Decided:** provider-agnostic, Groq as default. See Section 14, D10 |
 | ~~Q5~~ | ~~**Research sources and budget**~~ | ✅ **Decided:** free scholarly and code APIs plus one paid web-search API. See Section 14, D11 |
-| Q6 | **Blueprint export formats:** Markdown, PDF, DOCX, interactive web page? | Interactive web page + Markdown + PDF |
+| ~~Q6~~ | ~~**Blueprint export formats**~~ | ✅ **Decided:** interactive web, PDF, DOCX and Markdown. See Section 14, D12 |
 | Q7 | **MVP shape:** Option A, B or C from Section 11 | A — thin and wide |
 | Q8 | **Interaction depth:** how many checkpoints and questions are acceptable before a user loses patience? | 4 checkpoints; GENESIS asks at most about 7 questions per round |
 | Q9 | **Collaboration:** single user only, or shared team workspaces in v1? | Single user in v1; the Project Model is designed with sharing in mind |
@@ -520,3 +520,41 @@ GENESIS tags each project with one or more of these types. The tags decide which
 - Free sources are queried first; web search runs only for categories they left uncovered.
 
 **Not in v1:** patent search, paywalled databases, social media, and scraping sources without an official API. Patent search is a candidate for later, because it would strengthen the differentiation analysis (§10).
+
+### D12 — Export formats: interactive web, PDF, DOCX and Markdown *(decided 2026-12-28, answers Q6)*
+
+**The rule:** all four formats are rendered from the **same Project Model snapshot** (D1) through one rendering pipeline. No format is written separately, so their content cannot drift apart.
+
+| Format | Main reader | What it is for | How diagrams appear |
+|---|---|---|---|
+| **Interactive web** (read-only share link) | Supervisors, reviewers, teammates | Full detail: traceability links can be clicked, and every claim shows its source | Interactive (zoom, highlight connected items) |
+| **PDF** | Project reviews, submissions, printing | A finished report that is ready to hand in | Static vector images with numbered captions |
+| **DOCX** | Students adapting it to a university report template | Editable: proper Word heading styles (so the table of contents updates) and captioned figures | Images with captions |
+| **Markdown** | Developers, the team's own repository or wiki | Plain text that fits into the team's own docs | Mermaid text blocks (render on GitHub and similar sites) with image fallbacks |
+
+**Report structure (PDF and DOCX)**
+1. **Cover page:** project title, author(s), date, blueprint version, and "Prepared with PROJECT VISION".
+2. **Contents,** list of figures and list of tables.
+3. **Parts I–V with sections 1–28,** numbered exactly as in the Product Definition.
+4. **References** in a selectable citation style: IEEE by default (common in engineering), with APA as an option. Built from ORACLE's verified sources (D11).
+5. **Appendices:** the traceability matrix (requirement → component → interface → test), decision records, glossary (from COGNITO), and the checkpoint decision log, which records which decisions the user made and supports academic integrity (D7).
+
+**What every export carries**
+- Blueprint version, generation date, and "research current as of [date]" (D11).
+- The **design-artefact label** on every code-shaped artefact (Section 7).
+- Any **quality gates that failed** and were acknowledged (Section 8), listed openly in §28 and not hidden.
+- A text or table version of every diagram (accessibility, D9).
+
+**Export options in v1**
+- **Full blueprint** (all 28 sections plus appendices).
+- **Executive summary** (2–3 pages: problem, verdict, architecture overview, key decisions, estimates, top risks), for supervisors and quick reviews.
+
+**Snapshots and versions:** each export is a fixed snapshot of one blueprint version. A share link can point either to that version or to "always latest".
+
+**Boundary note:** exporting Markdown is the user's action, done by downloading a file. VISION never pushes files into repositories (D6).
+
+**Checking it works:** the evaluation (Section 9) includes a **cross-format consistency check**. For the same blueprint, all four exports must contain the same sections and the same number of requirements, components, risks and references.
+
+**Not in v1:** LaTeX export, direct export to Google Docs or Notion, and slide decks. LaTeX is the strongest candidate for later, because many theses use it; until then, Markdown can be converted.
+
+**Still open (P0-9):** the rendering technology for each format.
