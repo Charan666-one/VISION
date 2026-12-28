@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.8 · 2026-12-28 (Q1–Q7 decided)
+> **Status:** Draft for review · v0.9 · 2026-12-28 (Q1–Q8 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -344,7 +344,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q5~~ | ~~**Research sources and budget**~~ | ✅ **Decided:** free scholarly and code APIs plus one paid web-search API. See Section 14, D11 |
 | ~~Q6~~ | ~~**Blueprint export formats**~~ | ✅ **Decided:** interactive web, PDF, DOCX and Markdown. See Section 14, D12 |
 | ~~Q7~~ | ~~**MVP shape**~~ | ✅ **Decided:** A — thin and wide. See Section 14, D13 |
-| Q8 | **Interaction depth:** how many checkpoints and questions are acceptable before a user loses patience? | 4 checkpoints; GENESIS asks at most about 7 questions per round |
+| ~~Q8~~ | ~~**Interaction depth**~~ | ✅ **Decided:** four checkpoints; at most 7 questions per clarification round. See Section 14, D14 |
 | Q9 | **Collaboration:** single user only, or shared team workspaces in v1? | Single user in v1; the Project Model is designed with sharing in mind |
 | Q10 | **Targets per blueprint:** acceptable time and cost to generate one full blueprint | To be set during P0-9 (QUANTUM-style estimate) |
 
@@ -592,3 +592,36 @@ GENESIS tags each project with one or more of these types. The tags decide which
 5. A first baseline score on the Section 8 rubric is recorded, to measure deepening against.
 
 **Deepening order after the MVP** (driven by D7, what students and solo builders value most): **trust first** (ORACLE, VERITAS) → **understanding** (COGNITO, GENESIS) → **estimates students plan with** (QUANTUM, NEXUS roadmap) → **architecture detail** (ATLAS) → **exploration and visuals** (EVOLVE, HOLO). This matches the Phase 1–5 outline in Section 12.
+
+### D14 — Interaction: four checkpoints, a bounded question budget *(decided 2026-12-28, answers Q8)*
+
+**The rule:** the user is asked to decide at exactly **four checkpoints** (Section 6). **Between checkpoints, engines never interrupt.** A question that comes up mid-run is recorded as an **assumption** plus an **OpenQuestion**, and is shown at the next checkpoint.
+
+**How every checkpoint works**
+- It shows a **short summary**, never the full 28 sections.
+- Each decision comes with **VISION's recommendation pre-selected** and a one-line reason.
+- **"Accept all recommendations"** is always available. A user who wants speed gets through a checkpoint in one click; a user who wants control can change anything.
+- **A user override is respected and recorded.** If an override conflicts with a constraint (for example a deadline or budget), VERITAS flags the conflict as a risk instead of blocking it.
+- **Every decision goes into the checkpoint decision log** (exported as an appendix, D12; supports academic integrity, D7).
+- Because work runs in the background (D9), the user can **leave at a checkpoint and come back later**.
+
+**The four checkpoints**
+
+| # | Checkpoint | VISION shows | The user decides | Possible outcomes |
+|---|---|---|---|---|
+| 1 | **Idea baseline** | Rebuilt problem, objectives, personas, top requirements (MoSCoW), constraints (deadline, team size, skill level), assumptions made so far | Confirm or edit; answer the remaining questions or let VISION assume | Confirmed → research starts · Revise → GENESIS runs again |
+| 2 | **Feasibility verdict** | Verdict (*Proceed* / *Proceed with changes* / *Reconsider*), key evidence, overlap with existing solutions and originality, top risks | Proceed, accept the proposed scope changes, reshape the idea, or stop | Proceed → architecture · Reshape → back to GENESIS · **Stop → feasibility report** (see below) |
+| 3 | **Key decisions** | Architecture style, main technology choices (each with a decision record and a recommended option), summary estimates | Accept, choose another listed option, or enter their own choice | Decided → EVOLVE · Change → ATLAS runs again for the affected parts |
+| 4 | **Proposals** | Alternative architectures and enhancements, each with its impact on effort, cost and risk | Adopt, reject, or **defer to "future work"** | Adopt → change propagates (D5) · Done → final assembly and export |
+
+**Stopping at Checkpoint 2 is a valid ending.** The user can export a **feasibility report**: sections 1–12 plus §28, with §13–§27 marked N/A and the verdict as the justification. For a student, learning early that an idea already exists or isn't feasible is a useful result in its own right.
+
+**Question budget (GENESIS at Checkpoint 1)**
+- **At most 7 questions per round,** ordered by how much ambiguity each one resolves.
+- Questions are **multiple choice with example answers** where possible, always with a free-text option.
+- **"Let VISION assume"** is available for every question. The answer becomes a labelled assumption (D3), visible in §11 and revisitable later.
+- **One round in the MVP** (D13); later, up to three adaptive rounds, and only if the first round leaves critical gaps.
+
+**After export:** any checkpoint can be reopened later. Changes then propagate through D5, and only the affected sections are regenerated.
+
+**Hypothesis to test (not a commitment):** a full blueprint should take **under 30 minutes of the user's active time** across all four checkpoints. This is measured during the evaluation (Section 9) and revised against Q10.
