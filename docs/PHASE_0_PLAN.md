@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.7 · 2026-12-28 (Q1–Q6 decided)
+> **Status:** Draft for review · v0.8 · 2026-12-28 (Q1–Q7 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -301,7 +301,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | **B — Deep and narrow** | Only Understanding, Research and Validation (§1–§12) done to a high standard | Highest quality on the most differentiating part | No architecture yet, so the "blueprint" promise is unmet; the Project Model is not tested end to end |
 | **C — Conversational first** | A chat-style planning assistant that builds the model as you talk; export comes later | Fastest to show | Risks becoming "just a chatbot"; consistency guarantees come late |
 
-**Recommendation: A.** VISION's distinguishing value is a *complete, consistent, traceable* blueprint, and only Option A tests that early. Depth can then be added engine by engine.
+**✅ Decided: A — thin and wide** (see Section 14, D13). VISION's distinguishing value is a *complete, consistent, traceable* blueprint, and only Option A tests that early. Depth is then added engine by engine.
 
 ---
 
@@ -320,12 +320,12 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | P0-9 | **VISION's own blueprint** (dogfooding): VISION's architecture, technology stack, LLM strategy, storage, UI, cost | P0-2 to P0-8 | All 28 sections complete; passes the independent team test |
 | P0-10 | Build roadmap for Phase 1+ | P0-9 | Milestones, ordered by dependency, with effort ranges |
 
-**After Phase 0, at a high level (to be refined in P0-10):**
-- Phase 1: Project Model and CORE, plus GENESIS.
-- Phase 2: ORACLE, VERITAS and COGNITO.
-- Phase 3: ATLAS, NEXUS and QUANTUM.
-- Phase 4: HOLO and EVOLVE, plus export.
-- Phase 5: evaluation and hardening.
+**After Phase 0, at a high level (to be refined in P0-10).** Following D13 (thin and wide), the build starts with an end-to-end walking skeleton, then adds depth:
+- **Phase 1 — Walking skeleton:** the Project Model, CORE and all nine other engines at basic depth (D13). One idea goes in; all 28 sections, the web reader and one export come out. The benchmark (Section 9) runs from this phase onward.
+- **Phase 2 — Trust:** ORACLE citation integrity (D11), VERITAS validation depth, CORE consistency gates.
+- **Phase 3 — Architecture and analysis depth:** ATLAS, NEXUS and QUANTUM.
+- **Phase 4 — Exploration and presentation:** EVOLVE impact analysis, interactive HOLO diagrams, all four export formats (D12).
+- **Phase 5 — Hardening:** cost and latency targets (Q10), reliability and fallbacks (D10), accessibility.
 
 Implementation starts only after P0-9 is approved.
 
@@ -343,7 +343,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q4~~ | ~~**LLM provider strategy**~~ | ✅ **Decided:** provider-agnostic, Groq as default. See Section 14, D10 |
 | ~~Q5~~ | ~~**Research sources and budget**~~ | ✅ **Decided:** free scholarly and code APIs plus one paid web-search API. See Section 14, D11 |
 | ~~Q6~~ | ~~**Blueprint export formats**~~ | ✅ **Decided:** interactive web, PDF, DOCX and Markdown. See Section 14, D12 |
-| Q7 | **MVP shape:** Option A, B or C from Section 11 | A — thin and wide |
+| ~~Q7~~ | ~~**MVP shape**~~ | ✅ **Decided:** A — thin and wide. See Section 14, D13 |
 | Q8 | **Interaction depth:** how many checkpoints and questions are acceptable before a user loses patience? | 4 checkpoints; GENESIS asks at most about 7 questions per round |
 | Q9 | **Collaboration:** single user only, or shared team workspaces in v1? | Single user in v1; the Project Model is designed with sharing in mind |
 | Q10 | **Targets per blueprint:** acceptable time and cost to generate one full blueprint | To be set during P0-9 (QUANTUM-style estimate) |
@@ -558,3 +558,37 @@ GENESIS tags each project with one or more of these types. The tags decide which
 **Not in v1:** LaTeX export, direct export to Google Docs or Notion, and slide decks. LaTeX is the strongest candidate for later, because many theses use it; until then, Markdown can be converted.
 
 **Still open (P0-9):** the rendering technology for each format.
+
+### D13 — MVP shape: thin and wide *(decided 2026-12-28, answers Q7)*
+
+**The rule:** the first working version runs **every engine end to end and produces all 28 sections**, each at a defined **minimum depth**. Depth is then added engine by engine, without changing the structure.
+
+**Minimum depth per engine (the MVP floor)**
+
+| Engine | Must do in the MVP | Deepened later |
+|---|---|---|
+| **GENESIS** | One clarification round; Problem, Objectives, Personas, prioritised Requirements; assumptions labelled | Several adaptive rounds; smarter choice of questions |
+| **COGNITO** | Key Concepts and Prerequisites at the user's stated skill level | Learning paths with resources; finer adaptation to skill level |
+| **ORACLE** | All three categories searched (academic, open source, commercial); only verified citations (D11 integrity rules apply from day one) | Wider coverage, credibility scoring, extraction of published results as Baselines |
+| **VERITAS** | Feasibility verdict with reasoning; assumption statuses; top risks; simple originality check | Deeper originality analysis, detailed ML data-feasibility checks (D8), risk scoring |
+| **ATLAS** | Components, responsibilities, main interfaces, conceptual data model, technology choices with brief decision records | Detailed interface contracts, infrastructure detail, technology comparisons |
+| **NEXUS** | Dependency graph and main data flows; roadmap order that respects dependencies | Critical path, parallel work streams, academic-calendar planning |
+| **QUANTUM** | Three-point estimates (effort and monthly cost) with assumptions | Monte Carlo ranges, sensitivity analysis, capacity and performance models |
+| **HOLO** | Static architecture, dependency and data-flow diagrams | Interactive diagrams; ER, timeline and risk-matrix views |
+| **EVOLVE** | One alternative architecture and a short enhancement list | Comparison of several variants; full impact reports (D5) |
+| **CORE** | Workflow with all 4 checkpoints, schema validation, the boundary check, core traceability gates | Stale-only recomputation, full gate suite, caching |
+
+**What is always required, even in the MVP** (these are the product's identity and cannot be postponed):
+- The **evidence-or-label rule** (D3) and **citation integrity** (D11).
+- The **boundary** (D6, Section 7): no code generation, at any depth.
+- The **single Project Model** (D1): no section is written outside it.
+- **Honest N/A and gaps:** a shallow section says it is shallow, and lists what is missing under §28.
+
+**MVP is done when**
+1. A benchmark idea (Section 9) goes through all 4 checkpoints and comes out as a complete 28-section blueprint in the web reader, plus at least one file export (PDF first, D12).
+2. The core consistency gates pass: no orphan components, every requirement mapped to a component, every roadmap item respecting its dependencies.
+3. Zero unresolved or invented citations across the benchmark run.
+4. Zero boundary violations across the benchmark run.
+5. A first baseline score on the Section 8 rubric is recorded, to measure deepening against.
+
+**Deepening order after the MVP** (driven by D7, what students and solo builders value most): **trust first** (ORACLE, VERITAS) → **understanding** (COGNITO, GENESIS) → **estimates students plan with** (QUANTUM, NEXUS roadmap) → **architecture detail** (ATLAS) → **exploration and visuals** (EVOLVE, HOLO). This matches the Phase 1–5 outline in Section 12.
