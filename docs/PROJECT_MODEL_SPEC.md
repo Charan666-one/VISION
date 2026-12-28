@@ -1,6 +1,6 @@
 # PROJECT VISION — Project Model Specification
 
-> **Status:** Draft for review · v0.1 · 2026-12-28
+> **Status:** Draft for review · v0.2 · 2026-12-28 (v0.2 adds the GENESIS reconstruction entities required by [`UX_DESIGN_SPEC.md`](./UX_DESIGN_SPEC.md) Section 9.1)
 > **Phase 0 deliverable:** P0-2. Exit criterion: *every one of the 28 blueprint sections traces to entities* (Section 10).
 > **Builds on:** D1–D16 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md) and the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4 and 6).
 > **Scope:** a logical specification. It defines *what* is stored and the rules it obeys. Physical table layout, indexes and code come in Phase 1.
@@ -188,7 +188,7 @@ Columns: **Key** = key prefix · **Writer** = the engine(s) or actor allowed to 
 | Entity | Key | Writer | Card. | Payload fields |
 |---|---|---|---|---|
 | **Idea** | IDEA | user | many (one per submission, immutable) | `raw_text: text(8000)`, `submitted_at: datetime` |
-| **ProjectContext** | CTX | user, GENESIS (tags only) | exactly 1 | `purpose: enum{academic, personal, startup, hackathon, other}`, `deadline: date?`, `team_size: int`, `skill_level: enum{beginner, intermediate, advanced}`, `hours_per_week: Range<hours>?`, `monthly_budget: Range<currency>?`, `project_types: list<enum{web_app, mobile_app, backend_api, desktop_cli, data_system, classical_ml, deep_learning, llm_app}>[1..]`, `enabled_packs: list<enum{software, ml_data}>` |
+| **ProjectContext** | CTX | user, GENESIS (tags, name, one-line) | exactly 1 | `name: string(80)`, `one_line: string(200)`, `purpose: enum{academic, personal, startup, hackathon, other}`, `deadline: date?`, `team_size: int`, `skill_level: enum{beginner, intermediate, advanced}`, `hours_per_week: Range<hours>?`, `monthly_budget: Range<currency>?`, `project_types: list<enum{web_app, mobile_app, backend_api, desktop_cli, data_system, classical_ml, deep_learning, llm_app}>[1..]`, `enabled_packs: list<enum{software, ml_data}>` |
 | **TeamMember** | TM | user | 0..n | `name_or_role: string(80)`, `skills: list<string(60)>`, `hours_per_week: number?` (no account, D15) |
 | **Problem** | PRB | GENESIS | exactly 1 active | `statement: text(1500)`, `affected_users: string(300)`, `current_workarounds: text(1000)?`, `impact: text(800)` |
 | **Objective** | OBJ | GENESIS | 1..n | `statement: string(300)`, `priority: enum{must, should, could}` |
@@ -282,6 +282,20 @@ These are edges that need their own attributes and provenance, so they are full 
 | **Milestone** | MLS | NEXUS | 1..n | `name: string(100)`, `goal: string(400)`, `sequence: int`, `target_date: date?`, `demonstrable: bool` (the minimum demonstrable version early, D7) |
 | **WorkPackage** | WP | NEXUS | 1..n | `name: string(100)`, `description: string(500)`, `milestone: ref<Milestone>`, `covers: list<ref<Component>>[1..]`, `assignee: ref<TeamMember>?` |
 
+### 5.12 GENESIS reconstruction (added in v0.2)
+
+These entities hold GENESIS's first understanding of the system, shown in the perception view (UX spec Section 9). They describe the system from the **outside** (what goes in, what happens, what comes out), so GENESIS can sketch it without designing the architecture that ATLAS owns.
+
+| Entity | Key | Writer | Card. | Payload fields |
+|---|---|---|---|---|
+| **SystemInput** | SIN | GENESIS | 1..n | `name: string(100)`, `kind: enum{user_action, file, data_feed, sensor_or_device, external_api, schedule, other}`, `description: string(300)`, `example: string(200)?` |
+| **ProcessingStep** | PRC | GENESIS | 1..n | `name: string(100)`, `description: string(400)`, `consumes: list<ref<SystemInput\|SystemOutput>>[1..]` (an output can feed a later step), `produces: list<ref<SystemOutput>>[1..]`, `uses_ml: bool` |
+| **SystemOutput** | SOUT | GENESIS | 1..n | `name: string(100)`, `kind: enum{ui_view, file, notification, data_record, api_response, report, other}`, `description: string(300)`, `delivered_to: list<ref<UserPersona>>` |
+| **Feature** | FEAT | GENESIS | 1..n | `name: string(100)`, `description: string(400)`, `priority: enum{must, should, could, wont}` |
+| **ConceptualBlock** | BLK | GENESIS | 1..n | `name: string(80)`, `role: string(300)`, `connects_to: list<ref<ConceptualBlock>>` — a rough sketch, **not** a Component |
+
+New links (added to 7.2): `part_of` FR → Feature (GENESIS) · `refined_into` ConceptualBlock → Component (ATLAS) · `performs` ConceptualBlock → ProcessingStep (GENESIS).
+
 ### 5.11 Meta (CORE and all engines)
 
 | Entity | Key | Writer | Card. | Payload fields |
@@ -338,6 +352,9 @@ Pack additions to core types: `Component.kind = ml_model` must link to at least 
 | `verifies` | TestStrategyItem → FR, NFR, Interface, Metric | VERITAS | Gate G10, §27 |
 | `affects` | Risk → Component, Assumption, Milestone, Dataset, Decision | VERITAS | §23 |
 | `precedes` | WorkPackage → WorkPackage | NEXUS | §26, gate G5 |
+| `part_of` | FR → Feature | GENESIS | §5 grouping, perception view |
+| `performs` | ConceptualBlock → ProcessingStep | GENESIS | Perception view |
+| `refined_into` | ConceptualBlock → Component | ATLAS | Traceability from sketch to architecture |
 | `supersedes` | any → same type | any writer of that type | History |
 
 A link is valid only between the types listed. CORE rejects any other combination (pipeline step 1).
@@ -420,6 +437,9 @@ CORE runs these at proposal time (pipeline step 5) and in the full audit at Fina
 | G17 | ML pack: every Metric used in an ExperimentPlan has a `target`; every ModelOption has at least 1 Baseline or an OpenQuestion explaining why there is none; every Dataset has a `license` or an OpenQuestion | Acknowledgeable | ML sections |
 | G18 | No active entity is `stale` at export | Blocking | All, D5 |
 | G19 | Exactly 1 active FeasibilityVerdict exists before Checkpoint 2 | Blocking | §12 |
+| G20 | Every Feature has at least 1 FR `part_of` it; every `must` FR belongs to a Feature | Acknowledgeable | §5 |
+| G21 | Every SystemInput is consumed by at least 1 ProcessingStep, and every SystemOutput is produced by one | Acknowledgeable (Checkpoint 1) | §1, §5 |
+| G22 | After Architect, every ConceptualBlock is `refined_into` at least 1 Component, or retired with a reason | Acknowledgeable | §13–§14 |
 
 **Feasibility report exception (D14):** when the user stops at Checkpoint 2, gates that only concern §13–§27 are skipped, and those sections are rendered as N/A with the verdict as justification.
 
@@ -431,11 +451,11 @@ Every section draws on its SectionNarrative (NAR) plus the entities below. Diagr
 
 | § | Section | Main entities | Supporting entities and links | Gates |
 |---|---|---|---|---|
-| 1 | Project overview | PRB, OBJ, CTX | VRD, CMP (top level) | G14 |
+| 1 | Project overview | PRB, OBJ, CTX | VRD, CMP (top level), SIN, PRC, SOUT | G14, G21 |
 | 2 | Problem statement | PRB | `addresses` | G14 |
 | 3 | Objectives & outcomes | OBJ, OUT | `measured_by` | G14 |
 | 4 | Target users | PER | `serves` | G14 |
-| 5 | Functional requirements | FR | `derives_from`, `serves` | G1 |
+| 5 | Functional requirements | FR, FEAT | `derives_from`, `serves`, `part_of` | G1, G20 |
 | 6 | Non-functional requirements | NFR | `derives_from` | G16 |
 | 7 | Technical domain explanation | CPT, GLO | `requires_knowledge` | G14 |
 | 8 | Knowledge prerequisites | PRQ | TM, `requires_knowledge` | G14 |
@@ -443,7 +463,7 @@ Every section draws on its SectionNarrative (NAR) plus the entities below. Diagr
 | 10 | Differentiation analysis | DIF | EXS | G9 |
 | 11 | Assumptions & constraints | ASM, CON | `constrained_by` | G14 |
 | 12 | Technical feasibility | VRD, FEA | ASM, EST | G19 |
-| 13 | System architecture | CMP, INF | `hosted_on`, DEP | G2 |
+| 13 | System architecture | CMP, INF | `hosted_on`, DEP, BLK (`refined_into`) | G2, G22 |
 | 14 | Component decomposition | CMP | `implements` | G1, G2 |
 | 15 | Component responsibilities | RSP | CMP | G2 |
 | 16 | Dependency graph | DEP | CMP | G4 |
@@ -472,6 +492,8 @@ When an entity changes (a new version, or retirement), the Impact Engine marks d
 |---|---|---|
 | Idea, ProjectContext | Problem, Objectives, FRs, NFRs, Constraints *(only after the user confirms re-clarification)* | GENESIS |
 | Problem, Objective | FR, NFR (`derives_from`), VRD, DIF | GENESIS, VERITAS |
+| SystemInput, ProcessingStep, SystemOutput, Feature | Related FRs, ConceptualBlocks, and the Components they were `refined_into` | GENESIS, ATLAS |
+| ConceptualBlock | Components it was `refined_into` | ATLAS |
 | FR, NFR | Components that `implement` them, TestStrategyItems that `verify` them, VRD | ATLAS, VERITAS |
 | Constraint | Decisions and Components `constrained_by` it, Estimates, VRD | ATLAS, QUANTUM, VERITAS |
 | Assumption status changes to `invalidated` | Every entity whose `provenance.assumption_refs` contains it | Owners of those entities |
@@ -493,7 +515,7 @@ Write permissions are the engine **manifest** `writes` (Architecture 4.1). CORE 
 
 | Engine | Reads | Writes (create and update) |
 |---|---|---|
-| GENESIS | IDEA, CTX, TM, prior clarification answers, OQ | PRB, OBJ, OUT, PER, FR, NFR (except `target`), CON, ASM, CTX `project_types` and `enabled_packs`, NAR §1–§6 |
+| GENESIS | IDEA, CTX, TM, prior clarification answers, OQ | PRB, OBJ, OUT, PER, FR, NFR (except `target`), CON, ASM, SIN, PRC, SOUT, FEAT, BLK, CTX `name`, `one_line`, `project_types` and `enabled_packs`, NAR §1–§6 |
 | COGNITO | CTX, TM, FR, NFR, CMP, TEC | CPT, PRQ, GLO, NAR §7–§8 |
 | ORACLE | PRB, FR, CPT, CTX tags | SRC, EXC, COV, EXS, APR, LIM, DS (found), BSL, NAR §9 |
 | VERITAS | All of the above; later CMP, IFC, EST, DEC | ASM (status), FEA, VRD, DIF, RSK (except likelihood and impact estimates), TST, LIM, MET, EXP, NAR §10–§12, §23, §27 |
@@ -536,6 +558,7 @@ These limits are checked by the validator and tuned during evaluation (Section 9
 | FeasibilityVerdict | The single verdict that Checkpoint 2 decides on (D14) |
 | SectionNarrative | Section prose as an entity, checked by gates (Architecture 4.5) |
 | ML pack: Dataset, ModelOption, Metric, Baseline, ExperimentPlan | D8, now fully specified |
+| *(v0.2)* SystemInput, ProcessingStep, SystemOutput, Feature, ConceptualBlock; ProjectContext `name` and `one_line` | The GENESIS perception view (UX spec Section 9.1). ConceptualBlock keeps the rule that only ATLAS creates Components |
 
 Also clarified: CheckpointDecision is **not** an entity. It is the decision log (Architecture 6.2) and references the changesets it produced. Quality gate results are audit records, not entities.
 
