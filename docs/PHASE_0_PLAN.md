@@ -317,7 +317,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | P0-6 | Evidence & research policy: allowed sources, citation format, credibility scoring | P0-3 | Approved source list (see Q5) |
 | P0-7 | Boundary policy: allowlist, checks, refusal and hand-off behaviour | P0-1 | Test cases written for the boundary check |
 | P0-8 | Quality & evaluation plan: rubric, benchmark ideas, golden-blueprint protocol | P0-4 | Benchmark list and rubric frozen |
-| P0-9 | **VISION's own blueprint** (dogfooding): VISION's architecture, technology stack, LLM strategy, storage, UI, cost | P0-2 to P0-8 | All 28 sections complete; passes the independent team test |
+| P0-9 | **VISION's own blueprint** (dogfooding): VISION's architecture, technology stack, LLM strategy, storage, UI, cost | P0-2 to P0-8 | All 28 sections complete; passes the independent team test. 🟡 *In progress: architecture part drafted in [`ARCHITECTURE.md`](./ARCHITECTURE.md)* |
 | P0-10 | Build roadmap for Phase 1+ | P0-9 | Milestones, ordered by dependency, with effort ranges |
 
 **After Phase 0, at a high level (to be refined in P0-10).** Following D13 (thin and wide), the build starts with an end-to-end walking skeleton, then adds depth:
