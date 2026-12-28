@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.9 · 2026-12-28 (Q1–Q8 decided)
+> **Status:** Draft for review · v0.10 · 2026-12-28 (Q1–Q9 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -345,7 +345,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q6~~ | ~~**Blueprint export formats**~~ | ✅ **Decided:** interactive web, PDF, DOCX and Markdown. See Section 14, D12 |
 | ~~Q7~~ | ~~**MVP shape**~~ | ✅ **Decided:** A — thin and wide. See Section 14, D13 |
 | ~~Q8~~ | ~~**Interaction depth**~~ | ✅ **Decided:** four checkpoints; at most 7 questions per clarification round. See Section 14, D14 |
-| Q9 | **Collaboration:** single user only, or shared team workspaces in v1? | Single user in v1; the Project Model is designed with sharing in mind |
+| ~~Q9~~ | ~~**Collaboration**~~ | ✅ **Decided:** single user in v1, with read-only share links. See Section 14, D15 |
 | Q10 | **Targets per blueprint:** acceptable time and cost to generate one full blueprint | To be set during P0-9 (QUANTUM-style estimate) |
 
 ---
@@ -625,3 +625,29 @@ GENESIS tags each project with one or more of these types. The tags decide which
 **After export:** any checkpoint can be reopened later. Changes then propagate through D5, and only the affected sections are regenerated.
 
 **Hypothesis to test (not a commitment):** a full blueprint should take **under 30 minutes of the user's active time** across all four checkpoints. This is measured during the evaluation (Section 9) and revised against Q10.
+
+### D15 — Collaboration: single user in v1, designed for teams later *(decided 2026-12-28, answers Q9)*
+
+**The rule:** each project has **one owner account**, and only the owner can edit it or answer checkpoints. Other people see the work through **read-only share links** (D9, D12).
+
+**Covering student teams without accounts for each member** (D7: teams of one to five)
+- The owner enters **team members as part of the project's context** (name or role, skills, hours per week), with no accounts needed. QUANTUM uses this for estimates, COGNITO for skill gaps, and NEXUS for splitting the roadmap into parallel work streams.
+- Feedback from teammates or a supervisor happens **outside VISION** in v1. The owner brings it in by reopening a checkpoint (D14), and the change propagates (D5).
+- **The decision log records the account owner** as the decision-maker. For a team project, the exported log names the owner as the person responsible for recording the team's decisions.
+
+**Share links**
+- Each link is **unguessable, revocable** and can be given an **expiry date**.
+- A link shows the **blueprint and the decision log**, at a fixed version or "always latest" (D12). It never shows the clarification transcript, engine traces or unpublished drafts.
+- Viewers need no account and cannot edit or comment.
+
+**Privacy and ownership**
+- The owner can **delete a project and all its data,** including cached content that belongs to it (shared caches hold public data only, D11).
+- Project content is never visible to other users. It is used outside the project only with the owner's explicit consent, for example as a benchmark example.
+
+**Designing now so teams can be added later without a redesign**
+- **Every change records the person who made it**, in the envelope's `produced_by` (Section 3.1), alongside the engine, prompt version and model (D10). In v1 that person is always the owner.
+- **Ownership is an explicit field** on the project, not something assumed, so roles (owner, editor, reviewer, viewer) can be added later.
+- **Checkpoints are the unit of change.** A future multi-user version can resolve conflicting edits per checkpoint decision, instead of merging free text.
+- **Any future comments attach to Project Model entities** (a requirement, a component, a risk), not to page positions, so they survive re-rendering.
+
+**Not in v1:** shared editing, roles and permissions, comments, notifications, and organisation or class workspaces. Class workspaces, where a supervisor follows several student projects, are a strong candidate for later given D7.
