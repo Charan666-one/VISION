@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.11 · 2026-12-28 (Q1–Q9 decided; architecture approved)
+> **Status:** Draft for review · v0.12 · 2026-12-28 (Q1–Q9 decided; architecture and visual direction approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -667,3 +667,17 @@ GENESIS tags each project with one or more of these types. The tags decide which
 **Change control:** any later change to the architecture needs a new decision record here, plus an update to the ADR table (Section 11 of the architecture).
 
 **Still open and not blocked by this approval:** A1 (Q10 cost ceiling) to A6 in Section 14 of the architecture.
+
+### D17 — Visual direction approved *(decided 2026-12-28)*
+
+The visual direction shown in the coded prototype ([`prototype/`](../prototype/README.md)) and specified in [`UX_DESIGN_SPEC.md`](./UX_DESIGN_SPEC.md) v1.0 is approved. That covers:
+- the colour system, including the accessible muted text `#7A889C` (U3) and engine colours paired with two-letter codes (U2);
+- typography (Geist, Manrope, Geist Mono) and the restrained, card-light layout;
+- the provenance marks (user-provided, AI-inferred, user-confirmed, uncertain);
+- the workspace shell: project-scoped navigation, section lists nested in the left region, a collapsible contextual inspector;
+- progressive disclosure (L0/L1/L2) and a table alternative for every diagram;
+- the motion approach: scroll-driven only on wide screens, no pinning on phones or with reduced motion.
+
+U1 (engine divisions) and U4 (text and links only at idea input in v1) are adopted as proposed.
+
+**What this does not approve:** the prototype's code is not production code. It uses illustrative data and simulated timing, and is rebuilt properly in Phase 1 from the design tokens. The landing sections 03–05 and the remaining engine workspaces are designed later against this direction.

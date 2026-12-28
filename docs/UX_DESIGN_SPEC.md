@@ -1,6 +1,6 @@
 # PROJECT VISION — UX & Visual Design Specification
 
-> **Status:** Draft for review · v0.1 · 2026-12-28
+> **Status:** ✅ Visual direction approved (D17) · v1.0 · 2026-12-28
 > **Source:** the *Premium UI/UX Master Design Prompt* (creative brief, 2026-12-28), reconciled with D1–D16, the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md).
 > **Scope:** design definition, covering steps 1–9 of the brief's "How to execute" list. **No frontend code is written until this specification is approved.**
 
@@ -517,15 +517,17 @@ The brief's UI phases put GENESIS in Phase 2, but the walking skeleton (D13) nee
 
 ---
 
-## 16. Decisions Needed from You
+## 16. Decisions
 
-| # | Decision | Proposal |
+All five were settled by D17 (2026-12-28). U1 and U4 were adopted as proposed, without objection; either can be reopened with a new decision record.
+
+| # | Decision | Outcome |
 |---|---|---|
 | U1 | **Division membership** (6.3) | ORIGIN = GENESIS, COGNITO · INTELLIGENCE = ORACLE, VERITAS · CONSTRUCTION = ATLAS, NEXUS, QUANTUM · EXPERIENCE & EVOLUTION = HOLO, EVOLVE · VISION CORE at the centre |
-| U2 | **Engine colour conflicts** (Section 10) | Keep your colours with the mitigations; optionally HOLO → pale teal and QUANTUM → copper |
-| U3 | **Muted text colour** | Use `#7A889C` instead of `#69778A` (accessibility) |
+| U2 | **Engine colour conflicts** (Section 10) | Keep the brief's colours, always paired with the two-letter engine code (as in the prototype). The optional HOLO/QUANTUM hue changes were not adopted |
+| U3 | **Muted text colour** | `#7A889C` replaces `#69778A` (accessibility), as used in the prototype |
 | U4 | **File attachments at idea input** | Not in v1 (text and links only); future enhancement |
-| U5 | **Where the visual mockups are made** | A design tool canvas, or a coded clickable prototype in the repository |
+| U5 | **Where the visual mockups are made** | A coded clickable prototype in the repository: [`prototype/`](../prototype/README.md) |
 
 ---
 
