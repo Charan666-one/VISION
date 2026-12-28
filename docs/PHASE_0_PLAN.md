@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.10 · 2026-12-28 (Q1–Q9 decided)
+> **Status:** Draft for review · v0.11 · 2026-12-28 (Q1–Q9 decided; architecture approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -317,7 +317,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | P0-6 | Evidence & research policy: allowed sources, citation format, credibility scoring | P0-3 | Approved source list (see Q5) |
 | P0-7 | Boundary policy: allowlist, checks, refusal and hand-off behaviour | P0-1 | Test cases written for the boundary check |
 | P0-8 | Quality & evaluation plan: rubric, benchmark ideas, golden-blueprint protocol | P0-4 | Benchmark list and rubric frozen |
-| P0-9 | **VISION's own blueprint** (dogfooding): VISION's architecture, technology stack, LLM strategy, storage, UI, cost | P0-2 to P0-8 | All 28 sections complete; passes the independent team test. 🟡 *In progress: architecture part drafted in [`ARCHITECTURE.md`](./ARCHITECTURE.md)* |
+| P0-9 | **VISION's own blueprint** (dogfooding): VISION's architecture, technology stack, LLM strategy, storage, UI, cost | P0-2 to P0-8 | All 28 sections complete; passes the independent team test. 🟡 *In progress: architecture part ✅ approved in [`ARCHITECTURE.md`](./ARCHITECTURE.md) (D16); other sections pending* |
 | P0-10 | Build roadmap for Phase 1+ | P0-9 | Milestones, ordered by dependency, with effort ranges |
 
 **After Phase 0, at a high level (to be refined in P0-10).** Following D13 (thin and wide), the build starts with an end-to-end walking skeleton, then adds depth:
@@ -651,3 +651,19 @@ GENESIS tags each project with one or more of these types. The tags decide which
 - **Any future comments attach to Project Model entities** (a requirement, a component, a risk), not to page positions, so they survive re-rendering.
 
 **Not in v1:** shared editing, roles and permissions, comments, notifications, and organisation or class workspaces. Class workspaces, where a supervisor follows several student projects, are a strong candidate for later given D7.
+
+### D16 — System architecture approved *(decided 2026-12-28)*
+
+[`ARCHITECTURE.md`](./ARCHITECTURE.md) v1.0 is approved as VISION's reference architecture. That covers:
+- the modular monolith with API, engine workers and render workers;
+- PostgreSQL as the single store;
+- the five-step proposal pipeline;
+- the persisted workflow with four checkpoint wait states;
+- the Model and Research Gateways;
+- HOLO as a deterministic render service;
+- domain packs;
+- the future-enhancement scope and the boundary exclusions.
+
+**Change control:** any later change to the architecture needs a new decision record here, plus an update to the ADR table (Section 11 of the architecture).
+
+**Still open and not blocked by this approval:** A1 (Q10 cost ceiling) to A6 in Section 14 of the architecture.

@@ -1,9 +1,9 @@
 # PROJECT VISION — System Architecture
 
-> **Status:** Draft for review · v0.1 · 2026-12-28
+> **Status:** ✅ Approved · v1.0 · 2026-12-28 (decision D16 in the Phase 0 Plan). Later changes go through a new decision record.
 > **Phase 0 deliverable:** P0-9 (VISION's own blueprint), Part III Architecture (§13–§21), plus §24 Alternatives, §25 Future enhancements and the build order behind §26.
 > **Builds on:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md) and the decisions D1–D15 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md).
-> **Scope:** design only. No code is written from this document until it is approved.
+> **Scope:** design only. This document is the reference for Phase 1 implementation.
 
 ---
 
