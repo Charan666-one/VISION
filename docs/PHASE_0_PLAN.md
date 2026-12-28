@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.13 · 2026-12-28 (Q1–Q10 decided; architecture and visual direction approved)
+> **Status:** Draft for review · v0.14 · 2026-12-28 (Q1–Q10 decided; architecture, visual direction and Project Model approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -310,7 +310,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | ID | Deliverable | Depends on | Done when |
 |---|---|---|---|
 | P0-1 | Product Definition | — | ✅ `PRODUCT_DEFINITION.md` agreed |
-| P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities. 🟡 *Drafted in [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md); awaiting review* |
+| P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities. ✅ *Approved: [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) v1.0 (D19)* |
 | P0-3 | Engine contract specification: inputs, outputs, failure modes, prompting and retrieval strategy | P0-2 | Each engine fits on one page; no ownership overlaps |
 | P0-4 | Blueprint template specification: per-section required content, rendering rules, N/A policy, export formats | P0-2 | Template reviewed against two sample ideas |
 | P0-5 | Workflow & checkpoint specification, including impact propagation | P0-3 | All of Section 6 specified, including failure and retry paths |
@@ -737,3 +737,19 @@ The estimate puts sequential generation at about 5 minutes. Most of the remainin
 - P0-8 measures these targets on the benchmark set.
 - P0-9 replaces the estimate with measured figures and sets the web-search cap.
 - Phase 5 verifies the targets under load.
+
+### D19 — Project Model specification approved *(decided 2026-12-28)*
+
+[`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) v1.0 is approved as the logical model that every engine, the proposal pipeline, the renderers and the Phase 1 database are built from. That covers:
+- the entity envelope with provenance kinds;
+- the lifecycle, and the protection of user-confirmed content;
+- changesets, versions and draft branches;
+- the entity catalogue, including the ML pack and the GENESIS reconstruction entities;
+- link types;
+- the proposal format;
+- gates G1–G22;
+- the 28-section coverage matrix, staleness rules, engine write permissions and limits.
+
+P0-2 is complete. P0-3 (engine contracts) and P0-4 (blueprint template) can now start; both depend only on P0-2.
+
+**Change control:** any later change to entities, fields, link types or gates needs a new decision record here. Physical tables, indexes and code are Phase 1 work and must follow this specification.

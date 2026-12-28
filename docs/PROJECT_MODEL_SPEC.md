@@ -1,6 +1,7 @@
 # PROJECT VISION — Project Model Specification
 
-> **Status:** Draft for review · v0.2 · 2026-12-28 (v0.2 adds the GENESIS reconstruction entities required by [`UX_DESIGN_SPEC.md`](./UX_DESIGN_SPEC.md) Section 9.1)
+> **Status:** ✅ Approved (D19) · v1.0 · 2026-12-28. Content is the same as v0.2, which added the GENESIS reconstruction entities required by [`UX_DESIGN_SPEC.md`](./UX_DESIGN_SPEC.md) Section 9.1.
+> **Change control:** any change to entities, fields, link types or gates needs a new decision record in the Phase 0 Plan.
 > **Phase 0 deliverable:** P0-2. Exit criterion: *every one of the 28 blueprint sections traces to entities* (Section 10).
 > **Builds on:** D1–D16 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md) and the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4 and 6).
 > **Scope:** a logical specification. It defines *what* is stored and the rules it obeys. Physical table layout, indexes and code come in Phase 1.
