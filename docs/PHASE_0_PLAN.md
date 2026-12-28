@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.1 · 2026-12-28
+> **Status:** Draft for review · v0.2 · 2026-12-28 (Q1 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -336,7 +336,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 
 | # | Decision | Suggested default |
 |---|---|---|
-| Q1 | **Primary target users for v1:** students and academic projects, independent developers and founders, or professional engineering teams? | Students and independent builders first: high need, tolerant of a v1 |
+| ~~Q1~~ | ~~**Primary target users for v1**~~ | ✅ **Decided:** students and independent builders. See Section 14, D7 |
 | Q2 | **Domain scope:** software only, or also ML, data, IoT and embedded, and hardware? | Software + ML/data systems for v1; hardware later |
 | Q3 | **Product form:** web app, desktop app, CLI, or a mix? | Web app (needed for HOLO's visual and interactive blueprint) |
 | Q4 | **LLM provider strategy:** one provider, several providers, open-weight or self-hosted? (Groq API access is already set up in this environment. Is it intended for VISION?) | Provider-agnostic engine layer, with one default provider to start |
@@ -346,3 +346,38 @@ Each has a suggested default so planning can continue, but each changes the desi
 | Q8 | **Interaction depth:** how many checkpoints and questions are acceptable before a user loses patience? | 4 checkpoints; GENESIS asks at most about 7 questions per round |
 | Q9 | **Collaboration:** single user only, or shared team workspaces in v1? | Single user in v1; the Project Model is designed with sharing in mind |
 | Q10 | **Targets per blueprint:** acceptable time and cost to generate one full blueprint | To be set during P0-9 (QUANTUM-style estimate) |
+
+---
+
+## 14. Decision Log
+
+### D7 — Primary v1 users: students and independent builders *(decided 2026-12-28, answers Q1)*
+
+**Who this means**
+- Students: final-year, capstone and thesis projects, hackathons, coursework.
+- Independent builders: solo developers, indie hackers, early founders, small teams of one to five people.
+
+**Why this group**
+- Their need is high. They often start from a vague idea, have no senior engineer to review it, and can't afford to build the wrong thing.
+- They tolerate a v1 that is still maturing.
+- Their projects are small enough that a full 28-section blueprint stays readable.
+
+**How this changes the design**
+
+| Area | Consequence |
+|---|---|
+| **COGNITO** becomes central | Asks for the user's skill level and explains concepts at that level. Every skill gap is listed as a **Prerequisite** with suggested learning resources (§8). |
+| **GENESIS** | Expects very vague ideas ("an app that helps students study"). The clarification loop is more guided: it offers example answers and choices rather than open-ended questions. |
+| **ORACLE** | Gives academic sources equal weight with existing products and repositories, because students need related work for reports and project reviews. Citations come in a standard academic format. |
+| **VERITAS** | Treats **originality** as a first-class check: "Has this been done already? What would make it novel enough?" This is a frequent question in academic project reviews. It flags scope that is unrealistic for the time available, such as a semester, as a risk. |
+| **QUANTUM** | Estimates in the units this group plans in: **person-hours per week, weeks or semesters, team of one to five, part-time**. Costs prioritise free tiers, student credits and a monthly personal budget, not enterprise pricing. |
+| **ATLAS** | Prefers well-documented, widely taught technologies that the team can actually use, and states the learning cost of each technology choice (linked to COGNITO prerequisites). |
+| **NEXUS / roadmap (§26)** | Plans milestones around academic calendars and demo dates, and suggests a minimum demonstrable version early. |
+| **EVOLVE** | Separates the "must-have for the deadline" scope from "stretch goals" and "future work". The last of these is a standard section of academic reports. |
+| **Export (Q6)** | A report-friendly export (PDF/DOCX with numbered sections, figures and a reference list) becomes higher priority. |
+| **Boundary** | More important for this group, because students will ask VISION to "just write it". The refusal-with-hand-off behaviour (Section 7) must stay helpful: it should point to the roadmap and prerequisites, not just say no. |
+| **Academic integrity** | VISION is positioned as a *planning and learning aid*. The blueprint records which decisions the user made at each checkpoint, which helps show who did the work. |
+| **Cost per blueprint (Q10)** | This group is price-sensitive, so cost per blueprint becomes a hard design constraint, not a later optimisation. |
+| **Evaluation (Section 9)** | About 70% of the benchmark ideas will be student or indie-scale projects. Golden blueprints should include at least one capstone project and one solo-builder product. |
+
+**Not in v1 because of this decision:** team workspaces with roles and permissions, enterprise compliance requirements, and integration with corporate tools. These stay possible later because of D1 (Project Model) and Q9.
