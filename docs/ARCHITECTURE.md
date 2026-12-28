@@ -43,9 +43,9 @@
 |---|---|
 | Correctness | 0 invented citations; 0 boundary violations; all core consistency gates pass |
 | Responsiveness | UI actions < 300 ms; progress updates visible within 2 s of an engine event |
-| Time to blueprint | Engine time between checkpoints of a few minutes (measured; see Q10) |
+| Time to blueprint | ≤ 15 min machine time median across all stages; per-stage targets in D18 |
 | Availability | Single-region; a provider outage degrades to the fallback model, never to lost work |
-| Cost | A metered per-blueprint budget, enforced (ceiling set once Q10 is answered) |
+| Cost | A metered per-blueprint budget, enforced: aim ≤ $0.50, hard ceiling $1.00 (D18) |
 | Recoverability | Any committed version can be restored; every job is idempotent and can be retried |
 
 ---
@@ -535,7 +535,8 @@ Code generation, repository creation or writes, executing user-project code, dep
 
 | # | Open item | Decided in |
 |---|---|---|
-| A1 | **Q10:** business model (free tier plus paid, or free) → the cost ceiling per blueprint. The architecture meters and enforces any ceiling; only the number is missing | Your answer |
+| ~~A1~~ | ~~**Q10:** business model → the cost ceiling per blueprint~~ | ✅ Closed by D18: free tier plus paid; aim ≤ $0.50, ceiling $1.00 per full blueprint; machine time ≤ 15 min median. New item A7 |
+| A7 | **Shared rate limits (D18):** Groq limits are per organisation (≈14 full blueprints per hour on the listed developer plan). Fair queue, prompt caching, a second provider and a higher tier | P0-9 and Phase 1 |
 | A2 | Embedding provider (Groq lists no embedding model) | Start of Phase 1, by benchmark |
 | A3 | The model for each tier, including which support strict structured output | Start of Phase 1, by benchmark |
 | A4 | The specific paid web-search API | P0-6 |

@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.12 · 2026-12-28 (Q1–Q9 decided; architecture and visual direction approved)
+> **Status:** Draft for review · v0.13 · 2026-12-28 (Q1–Q10 decided; architecture and visual direction approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -346,7 +346,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q7~~ | ~~**MVP shape**~~ | ✅ **Decided:** A — thin and wide. See Section 14, D13 |
 | ~~Q8~~ | ~~**Interaction depth**~~ | ✅ **Decided:** four checkpoints; at most 7 questions per clarification round. See Section 14, D14 |
 | ~~Q9~~ | ~~**Collaboration**~~ | ✅ **Decided:** single user in v1, with read-only share links. See Section 14, D15 |
-| Q10 | **Targets per blueprint:** acceptable time and cost to generate one full blueprint | To be set during P0-9 (QUANTUM-style estimate) |
+| ~~Q10~~ | ~~**Targets per blueprint:** acceptable time and cost to generate one full blueprint~~ | ✅ **Decided: D18** (free tier plus paid plans; targets below, validated by benchmark in P0-9) |
 
 ---
 
@@ -681,3 +681,59 @@ The visual direction shown in the coded prototype ([`prototype/`](../prototype/R
 U1 (engine divisions) and U4 (text and links only at idea input in v1) are adopted as proposed.
 
 **What this does not approve:** the prototype's code is not production code. It uses illustrative data and simulated timing, and is rebuilt properly in Phase 1 from the design tokens. The landing sections 03–05 and the remaining engine workspaces are designed later against this direction.
+
+### D18 — Business model: free tier plus paid plans; time and cost targets per blueprint *(decided 2026-12-28, answers Q10)*
+
+**Business model.** VISION has a free tier and paid plans. **Plans differ in volume and depth, never in trust.** Every plan gets verified citations, the evidence-or-label rule, the no-code boundary, the decision log, all four export formats (D12), share links, deletion and accessibility. Students must never get a less honest blueprint because they pay less.
+
+| | Free | Paid (shape only; prices not set) |
+|---|---|---|
+| Full blueprints per month | 2 (a stop at Checkpoint 2 counts as one) | Higher allowance |
+| Research budget per blueprint | Standard (web-search cap, source count) | Larger |
+| Exploration | One alternative architecture (MVP depth, D13) | More alternatives and what-if re-runs |
+| Queue | Standard | Priority |
+| Later features (v1.x) | — | Version comparison, deeper engine modes |
+
+Prices are **not** set here. They must cover the allowance × the cost ceiling below, plus infrastructure, with a margin, and are tested with students before launch. Free-tier abuse is limited by account verification, per-account rate limits and the per-run budget guard.
+
+**Cost estimate (first pass, to be replaced by measurement).** Assumptions:
+- About 135 model calls per full blueprint, including 25% for repairs and retries.
+- About 0.9M input and 0.16M output tokens.
+- Groq's listed prices on 2026-12-28: $0.33 / $0.71 per million input / output tokens for the Reasoning-tier candidate, and $0.17 / $0.36 for the Fast-tier candidate.
+- 15 web searches at $5–$15 per 1,000 (the API is not chosen yet, A4).
+
+| Item | Estimate per full blueprint |
+|---|---|
+| Model calls | ≈ $0.29–$0.36 (lower figure with prompt caching) |
+| Web search | ≈ $0.08–$0.23 |
+| Embeddings, rendering, storage | ≈ $0.02–$0.05 (assumption) |
+| **Total variable cost** | **≈ $0.40–$0.65** |
+
+**Targets.** The Model Gateway's budget guard (ARCHITECTURE §7) enforces the ceilings.
+
+| Target | Value |
+|---|---|
+| Cost per full blueprint | **Aim ≤ $0.50, hard ceiling $1.00** (all variable costs) |
+| Cost of a feasibility report (stop at Checkpoint 2) | ≤ $0.25 |
+| Re-run after a change at a checkpoint | ≤ 30% of a full run, by regenerating only what is stale (D5) |
+| Idea → Checkpoint 1 | ≤ 60 s |
+| Checkpoint 1 → 2 (research and validation) | ≤ 5 min |
+| Checkpoint 2 → 3 (architecture and analysis) | ≤ 4 min |
+| Checkpoint 3 → 4 (alternatives) | ≤ 3 min |
+| Final assembly and one export | ≤ 60 s |
+| Total machine time | ≤ 15 min median, ≤ 25 min at the 90th percentile |
+| User's active time | Under 30 min (hypothesis from D14) |
+
+The estimate puts sequential generation at about 5 minutes. Most of the remaining time budget goes to fetching research sources, which runs in parallel.
+
+**Risk found while estimating: shared rate limits.** Groq applies rate limits per organisation, not per end user. At the listed developer-plan limit of 250K tokens per minute, about 1.06M tokens per blueprint means roughly **14 full blueprints per hour across all users**. That suits a pilot but not a public free tier. Mitigations, decided in P0-9 and Phase 1:
+1. A fair queue in the workflow engine. Free and paid runs share capacity, with paid runs prioritised. Users see their place in the queue and can leave and come back (D9).
+2. Prompt caching. Groq states that cached tokens don't count toward rate limits, so prompts are structured with stable shared prefixes.
+3. A second provider for each tier (D10), adding capacity as well as resilience.
+4. A higher Groq tier before public launch. Its limits and terms aren't listed and need direct contact.
+
+**What changes elsewhere:**
+- ARCHITECTURE open item A1 is closed by this decision.
+- P0-8 measures these targets on the benchmark set.
+- P0-9 replaces the estimate with measured figures and sets the web-search cap.
+- Phase 5 verifies the targets under load.
