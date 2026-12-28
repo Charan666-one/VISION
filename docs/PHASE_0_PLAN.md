@@ -310,7 +310,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | ID | Deliverable | Depends on | Done when |
 |---|---|---|---|
 | P0-1 | Product Definition | — | ✅ `PRODUCT_DEFINITION.md` agreed |
-| P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities |
+| P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities. 🟡 *Drafted in [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md); awaiting review* |
 | P0-3 | Engine contract specification: inputs, outputs, failure modes, prompting and retrieval strategy | P0-2 | Each engine fits on one page; no ownership overlaps |
 | P0-4 | Blueprint template specification: per-section required content, rendering rules, N/A policy, export formats | P0-2 | Template reviewed against two sample ideas |
 | P0-5 | Workflow & checkpoint specification, including impact propagation | P0-3 | All of Section 6 specified, including failure and retry paths |

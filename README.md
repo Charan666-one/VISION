@@ -15,6 +15,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 
 - [Product Definition](docs/PRODUCT_DEFINITION.md): what VISION is and is not, its engines, the 28-section blueprint, and the boundary between planning and implementation.
 - [Phase 0 Plan](docs/PHASE_0_PLAN.md): foundational design decisions, the Project Model, engine contracts, workflow, quality model, MVP options and open decisions.
+- [Project Model Specification](docs/PROJECT_MODEL_SPEC.md): every entity, field, relation, lifecycle rule, consistency gate and the coverage of all 28 blueprint sections.
 - [System Architecture](docs/ARCHITECTURE.md): VISION's own architecture (containers, modules, data model, gateways, technology choices, decision records) and the scope of future enhancements.
 
 ## Engines
