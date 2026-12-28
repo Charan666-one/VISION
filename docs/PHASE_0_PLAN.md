@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.4 · 2026-12-28 (Q1–Q3 decided)
+> **Status:** Draft for review · v0.5 · 2026-12-28 (Q1–Q4 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -340,7 +340,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q1~~ | ~~**Primary target users for v1**~~ | ✅ **Decided:** students and independent builders. See Section 14, D7 |
 | ~~Q2~~ | ~~**Domain scope**~~ | ✅ **Decided:** software + ML/data systems. See Section 14, D8 |
 | ~~Q3~~ | ~~**Product form**~~ | ✅ **Decided:** web app. See Section 14, D9 |
-| Q4 | **LLM provider strategy:** one provider, several providers, open-weight or self-hosted? (Groq API access is already set up in this environment. Is it intended for VISION?) | Provider-agnostic engine layer, with one default provider to start |
+| ~~Q4~~ | ~~**LLM provider strategy**~~ | ✅ **Decided:** provider-agnostic, Groq as default. See Section 14, D10 |
 | Q5 | **Research sources and budget:** which scholarly, code and web search sources are acceptable? | Free scholarly APIs, public code search, one web-search API |
 | Q6 | **Blueprint export formats:** Markdown, PDF, DOCX, interactive web page? | Interactive web page + Markdown + PDF |
 | Q7 | **MVP shape:** Option A, B or C from Section 11 | A — thin and wide |
@@ -447,3 +447,37 @@ GENESIS tags each project with one or more of these types. The tags decide which
 **Not in v1:** a command-line tool, a desktop app, native mobile apps and IDE plugins. An IDE plugin would also pull VISION towards the coding workflow that the boundary rules out.
 
 **Still open and decided in P0-9:** the technology stack for the web app itself.
+
+### D10 — LLM strategy: provider-agnostic, Groq as the default *(decided 2026-12-28, answers Q4)*
+
+**The rule:** engines never name a model or a provider. They ask for a **capability tier**, and a single **model gateway** maps each tier to a concrete model through configuration. Switching provider or model is then a configuration change plus a benchmark run, not a redesign.
+
+**Capability tiers**
+
+| Tier | Used for | Engines |
+|---|---|---|
+| **Reasoning (large)** | Rebuilding ideas, architecture design, feasibility judgements, alternatives, tradeoffs | GENESIS, ATLAS, VERITAS, EVOLVE, QUANTUM (interpretation) |
+| **Fast (small)** | Summarising sources, extracting entities, formatting, writing diagram descriptions, simple classification | ORACLE, COGNITO, HOLO, CORE |
+| **Guard (classifier)** | Screening retrieved web content for prompt injection; the boundary check on outputs | ORACLE intake, CORE |
+| **Embedding** | Semantic search over sources and the Project Model; finding duplicate requirements and claims | ORACLE, CORE |
+
+**What any provider or model must support** (a model that falls short cannot fill a tier):
+- **Structured output** (JSON matching a schema, or tool calling). Engines write *proposals* to the Project Model, and CORE rejects any that don't match the schema.
+- **A context window large enough** for the Project Model slice that the engine reads.
+- **Settings that give repeatable results** (for example, low temperature) for validation and scoring.
+- **A data-handling policy we can accept** for user ideas (checked in P0-6 and P0-9).
+
+**Groq as the default — what was checked (2026-12-28)**
+- API access from this environment works; the model list was retrieved successfully.
+- The models listed include large and small open-weight language models, safety and prompt-guard classifiers, and speech-to-text models. This covers the **Reasoning**, **Fast** and **Guard** tiers.
+- **Gap: no embedding model is listed.** The Embedding tier needs a second source: another provider, or a small open-weight embedding model hosted by VISION. This is a new open item for P0-9.
+- Models offered by any provider change over time. The concrete model for each tier is chosen in P0-9 by running the Section 9 benchmark, not taken from this snapshot.
+
+**Design consequences**
+- **Provenance includes the model:** `produced_by` records the engine, prompt version and model ID. Any blueprint content can be traced to what produced it, and benchmark regressions can be explained.
+- **Prompts are versioned design assets,** one set per engine, kept separate from the gateway.
+- **Fallback:** each tier can have a second model, used on rate limits or outages. Groq's real rate limits and per-token prices are measured in P0-9 against the cost-per-blueprint target (Q10), which matters for price-sensitive users (D7).
+- **Model changes go through the benchmark:** a new model is adopted only if the benchmark scores don't drop.
+- **Self-hosting later stays possible,** because the default models are open-weight. It is not part of v1.
+
+**Not decided here:** the specific model for each tier, the embedding solution, and the fallback provider. All three are chosen in P0-9.
