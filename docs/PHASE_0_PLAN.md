@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.5 · 2026-12-28 (Q1–Q4 decided)
+> **Status:** Draft for review · v0.6 · 2026-12-28 (Q1–Q5 decided)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -341,7 +341,7 @@ Each has a suggested default so planning can continue, but each changes the desi
 | ~~Q2~~ | ~~**Domain scope**~~ | ✅ **Decided:** software + ML/data systems. See Section 14, D8 |
 | ~~Q3~~ | ~~**Product form**~~ | ✅ **Decided:** web app. See Section 14, D9 |
 | ~~Q4~~ | ~~**LLM provider strategy**~~ | ✅ **Decided:** provider-agnostic, Groq as default. See Section 14, D10 |
-| Q5 | **Research sources and budget:** which scholarly, code and web search sources are acceptable? | Free scholarly APIs, public code search, one web-search API |
+| ~~Q5~~ | ~~**Research sources and budget**~~ | ✅ **Decided:** free scholarly and code APIs plus one paid web-search API. See Section 14, D11 |
 | Q6 | **Blueprint export formats:** Markdown, PDF, DOCX, interactive web page? | Interactive web page + Markdown + PDF |
 | Q7 | **MVP shape:** Option A, B or C from Section 11 | A — thin and wide |
 | Q8 | **Interaction depth:** how many checkpoints and questions are acceptable before a user loses patience? | 4 checkpoints; GENESIS asks at most about 7 questions per round |
@@ -481,3 +481,42 @@ GENESIS tags each project with one or more of these types. The tags decide which
 - **Self-hosting later stays possible,** because the default models are open-weight. It is not part of v1.
 
 **Not decided here:** the specific model for each tier, the embedding solution, and the fallback provider. All three are chosen in P0-9.
+
+### D11 — Research sources: free scholarly and code APIs plus one paid web-search API *(decided 2026-12-28, answers Q5)*
+
+**The rule:** free structured APIs come first. The paid web-search API fills the gaps they leave, mainly **commercial products, documentation and recent work** that scholarly and code indexes don't cover. It is the only research source with a per-query cost, so it is used deliberately, never by default.
+
+**Source families**
+
+| Family | Candidate sources (final list in P0-6) | What ORACLE gets from them | Credibility signals recorded |
+|---|---|---|---|
+| **Scholarly** | OpenAlex, Semantic Scholar, arXiv, Crossref (for DOI checks) | Papers, approaches, reported results (Baselines, D8), citation counts | Peer reviewed or preprint, venue, year, citation count |
+| **Code & open source** | Public code-hosting search, package registries (for example npm, PyPI) | Existing open-source projects, libraries, how mature they are | Stars, last activity, licence, maintainers, release history |
+| **ML artefacts** | Model and dataset hubs | Pretrained models, datasets (D8) | Licence, size, downloads, documentation quality (model or dataset cards) |
+| **Web (paid)** | One web-search API, chosen in P0-6 from the current options | Commercial competitors, product pages, official docs, recent posts | Domain type (official, vendor, blog, forum), publication date |
+
+**Credibility ranking:** peer-reviewed work and official documentation rank above preprints and maintained open-source projects, which rank above vendor marketing, blogs and forums. VERITAS weighs evidence by this ranking, and the blueprint shows the type of every source, so a claim backed only by a blog post looks different from one backed by a paper.
+
+**Citation integrity (makes D3 concrete)**
+- **Every scholarly citation must resolve** to a DOI or arXiv ID through an API lookup. A citation that does not resolve is removed.
+- **Every source keeps the quoted excerpt that supports the claim,** with its URL and retrieval date. VERITAS checks that the excerpt actually supports the claim, not just that the source exists.
+- **Open-access content only:** abstracts, metadata, and full text where it is openly licensed. No paywalled full text.
+- **"No evidence found" is a valid result.** ORACLE reports it explicitly; it never fills the gap.
+
+**Search strategy**
+- ORACLE builds its queries from the Project Model (Problem, Concepts, Requirements), not from the user's raw text.
+- **Coverage check:** before §9 is marked complete, ORACLE must have searched all three categories (academic, open source and commercial) and recorded what each search found.
+- **Freshness:** §9 states *"Research current as of [date]"*. The user can re-run the research later, and the change propagation in D5 shows what the new results affect.
+
+**Safety, privacy and terms**
+- **Fetched content is untrusted data, never instructions.** It passes through the Guard tier (D10) before any engine reads it.
+- **Minimal queries:** search queries use abstracted keywords, never the user's full idea text, because they go to third parties. This protects users' unpublished ideas (D7).
+- **Respect each source's terms:** use official APIs with keys where required, honour rate limits, and do not scrape sites whose terms forbid it.
+- Terms, free-tier limits and prices for each source are **checked in P0-6** (they change), not assumed here.
+
+**Budget controls for the paid search**
+- A **cap on web-search queries per blueprint**, set from the cost-per-blueprint target (Q10).
+- **Caching of public search results** (paper and project metadata) across projects. Cached entries hold public data only, never anything from a user's project.
+- Free sources are queried first; web search runs only for categories they left uncovered.
+
+**Not in v1:** patent search, paywalled databases, social media, and scraping sources without an official API. Patent search is a candidate for later, because it would strengthen the differentiation analysis (§10).
