@@ -780,3 +780,11 @@ Ideas are accepted, and blueprints written, in **English only** in v1. Prompts, 
 Corrections E1–E12 are applied to [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md), which is now **v1.1**. Every field of every one of the 55 entity types has exactly one writer. QUANTUM gains a short Validate-stage task (overall effort range and risk scores before Checkpoint 2).
 
 P0-3 is complete. Next: P0-4 (blueprint template).
+
+### D23 — The AI-use statement and provenance marks are always included *(decided 2026-12-29)*
+
+Every export (all variants, all four formats) carries:
+- **Appendix E, the method and provenance statement:** the engines, model tiers and prompt versions used, the research dates, and the counts of user-provided, AI-inferred, user-confirmed and evidence-backed items;
+- **a provenance mark on every item.**
+
+**Neither can be removed by the user.** Students hand these blueprints in, so a supervisor must always be able to see what the student decided and what VISION inferred (D7, D14). Editing an exported DOCX afterwards is outside VISION's control. The web share link always shows the original.

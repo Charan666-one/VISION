@@ -72,7 +72,7 @@ Every entity row and every narrative claim carries a provenance mark. The marks 
 | Uncertain | Dashed amber ring | ◌ | `(uncertain)` | Low confidence or an open question |
 | Evidence | Citation number | [n] | `[n]` | Backed by a retrieved source excerpt |
 
-A **legend** appears on the "How to read this blueprint" page (Section 5.1) and, on the web, in a hover tooltip.
+A **legend** appears on the "How to read this blueprint" page (Section 5.1) and, on the web, in a hover tooltip. **Marks cannot be turned off in any export** (D23).
 
 ### 2.3 Numbers, ranges and money
 
@@ -322,7 +322,7 @@ Each entry lists: **owner** (narrative and main entities) · **N/A** rule · the
 | **B Decision records** | Every Decision in full: options, criteria, scores, rationale, evidence, who decided and when |
 | **C Glossary** | GlossaryTerms, alphabetical |
 | **D Checkpoint decision log** | Every checkpoint decision the user made, with date and outcome (D7, D14) |
-| **E Method and provenance statement** | How the blueprint was produced: the engines, the model tiers and prompt versions used, research dates, and the counts of user-provided, AI-inferred, user-confirmed and evidence-backed items. This is VISION's AI-use statement (see open item B1) |
+| **E Method and provenance statement** | How the blueprint was produced: the engines, the model tiers and prompt versions used, research dates, and the counts of user-provided, AI-inferred, user-confirmed and evidence-backed items. This is VISION's AI-use statement. It is part of every export and cannot be removed (D23) |
 
 ---
 
@@ -441,7 +441,7 @@ The template was walked through section by section for two deliberately differen
 
 | # | Item | Resolve in |
 |---|---|---|
-| B1 | **Can the user remove the AI-use statement or the provenance marks from an export?** | **Question for you** |
+| ~~B1~~ | ~~Can the user remove the AI-use statement or the provenance marks?~~ | ✅ D23: no. Both are part of every export |
 | B2 | `InfrastructureElement.kind` has no "end-user device" value. LeafCheck uses `compute` with a description for now | Model Spec enum review after the first benchmark run (M1) |
 | B3 | Renderer technology for each format | P0-9 |
 | B4 | Whether the executive summary needs its own short narrative (it currently reuses §1's) | Evaluation (P0-8) |
