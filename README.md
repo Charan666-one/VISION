@@ -19,6 +19,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 - [UX & Visual Design Specification](docs/UX_DESIGN_SPEC.md): visual identity, colour and type systems, information architecture, landing page, workspace, the GENESIS perception experience, motion, components and accessibility.
 - [System Architecture](docs/ARCHITECTURE.md): VISION's own architecture (containers, modules, data model, gateways, technology choices, decision records) and the scope of future enhancements.
 - [Engine Contracts](docs/ENGINE_CONTRACTS.md): what each engine reads, writes and owns, how it is prompted, how it fails, and what it must never do
+- [Blueprint Template](docs/BLUEPRINT_TEMPLATE.md): what each of the 28 sections contains, the N/A policy, the three document variants and the four export formats
 - [Design prototype](prototype/README.md): coded, clickable mockups of four key screens, using illustrative data only
 
 ## Engines
