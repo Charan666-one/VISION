@@ -768,3 +768,7 @@ P0-2 is complete. P0-3 (engine contracts) and P0-4 (blueprint template) can now 
 | Testers | **The owner only**, running locally with their own Groq key, until hosting and sign-in exist | — |
 
 **Network note:** this cloud environment currently blocks the scholarly APIs and the model hub. They are requested when work first needs them: verifying source terms in P0-6, and building ORACLE and the embedding setup in Phase 1.
+
+### D21 — Language: English only in v1 *(decided 2026-12-29)*
+
+Ideas are accepted, and blueprints written, in **English only** in v1. Prompts, the benchmark set, the quality checks, the research queries and the citation styles are built and measured in one language. GENESIS detects input in another language and asks the user to restate the idea in English, without trying to translate it. Other languages are a later enhancement, added only once each one can be evaluated properly.

@@ -202,6 +202,7 @@ Every entity type has exactly one owner per field. "Creates" means the creator a
 **Failure modes specific to GENESIS:**
 - *The idea is too vague* (for example one line of 6 words): it writes a minimal Problem plus the full question budget.
 - *Several ideas in one*: it proposes the main one and records the others as an OpenQuestion for Checkpoint 1.
+- *The idea is written in another language* (D21): it asks the user to restate it in English, and does not translate it.
 - *The idea is clearly hardware or out of domain* (D8): software and ML parts are reconstructed; the hardware becomes an external component, recorded as an OpenQuestion.
 
 **Never:**
@@ -584,4 +585,4 @@ Both exit criteria are met, **subject to approval of E1–E12** as corrections t
 | C2 | **Validate-stage order** is now: VERITAS pass 1 → QUANTUM short task → VERITAS verdict pass. Validate starts after COGNITO and ORACLE finish | Detailed in P0-5 (workflow) |
 | C3 | Concept cap of 12 (COGNITO) and the diagram split threshold of 40 nodes (HOLO) | Tuned in evaluation (P0-8) |
 | C4 | The quote-matching rule (exact match after whitespace normalisation) may reject quotes from PDFs with broken text extraction | Measured in P0-6 / Phase 1; fallback: fuzzy match above a high threshold, recorded in provenance |
-| C5 | Language of ideas and blueprints | **Question for you** (below) |
+| C5 | Language of ideas and blueprints | ✅ D21: English only in v1. GENESIS asks the user to restate an idea written in another language |
