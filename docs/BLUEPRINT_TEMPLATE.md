@@ -1,6 +1,7 @@
 # PROJECT VISION — Blueprint Template Specification
 
-> **Status:** Draft for review · v0.1 · 2026-12-29
+> **Status:** ✅ Approved (D24) · v1.0 · 2026-12-29
+> **Change control:** a change to section content, the N/A policy, variants or format rules needs a new decision record.
 > **Phase 0 deliverable:** P0-4. Exit criterion: *template reviewed against two sample ideas* (Section 9).
 > **Builds on:** the 28 sections of [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md) §7; D12 (export formats), D13 (honest depth), D14 (feasibility report) and D21 (English) in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md); the section coverage in [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) v1.1 §10; section ownership in [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md); and the visual identity in [`UX_DESIGN_SPEC.md`](./UX_DESIGN_SPEC.md).
 > **Scope:** what every section must contain, in what order, how it is rendered, when it may be N/A, and how the four formats differ. The renderer technology is chosen in P0-9.
@@ -433,7 +434,7 @@ The template was walked through section by section for two deliberately differen
 
 *(T4 and T9 were considered and needed no change: the §10 matrix already takes differentiation points as rows, and §27 already covers field testing as acceptance tests.)*
 
-**Result:** the template fits both ideas after T1–T10. ✅ The exit criterion for P0-4 is met, pending your review.
+**Result:** the template fits both ideas after T1–T10. ✅ The exit criterion for P0-4 is met (approved, D24).
 
 ---
 
