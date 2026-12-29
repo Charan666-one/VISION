@@ -537,8 +537,8 @@ Code generation, repository creation or writes, executing user-project code, dep
 |---|---|---|
 | ~~A1~~ | ~~**Q10:** business model → the cost ceiling per blueprint~~ | ✅ Closed by D18: free tier plus paid; aim ≤ $0.50, ceiling $1.00 per full blueprint; machine time ≤ 15 min median. New item A7 |
 | A7 | **Shared rate limits (D18):** Groq limits are per organisation (≈14 full blueprints per hour on the listed developer plan). Fair queue, prompt caching, a second provider and a higher tier | P0-9 and Phase 1 |
-| A2 | Embedding provider (Groq lists no embedding model) | Start of Phase 1, by benchmark |
+| ~~A2~~ | ~~Embedding provider~~ | ✅ D20: a small local open-weight model; the specific model is chosen by benchmark at the start of Phase 1 |
 | A3 | The model for each tier, including which support strict structured output | Start of Phase 1, by benchmark |
-| A4 | The specific paid web-search API | P0-6 |
-| A5 | The specific frontend framework, auth provider and hosting platform | Start of Phase 1 |
+| A4 | The specific paid web-search API (D20: not in the first milestones) | Before the research-depth phase |
+| A5 | Auth provider and hosting platform. D20 settled TypeScript and Next.js, local-only development and one built-in user for now | Before a second person uses VISION |
 | A6 | Each provider's data-handling and retention terms | Before each provider is enabled |

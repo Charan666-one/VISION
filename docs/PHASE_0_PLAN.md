@@ -753,3 +753,18 @@ The estimate puts sequential generation at about 5 minutes. Most of the remainin
 P0-2 is complete. P0-3 (engine contracts) and P0-4 (blueprint template) can now start; both depend only on P0-2.
 
 **Change control:** any later change to entities, fields, link types or gates needs a new decision record here. Physical tables, indexes and code are Phase 1 work and must follow this specification.
+
+### D20 — Implementation choices and order of work *(decided 2026-12-29)*
+
+| Topic | Decision | Closes |
+|---|---|---|
+| Backend language | **TypeScript** for the API service and engine workers, matching the Next.js frontend. One set of schemas validates engine output, the API and the UI | Part of A5 |
+| Hosting during development | **Local only**: Docker PostgreSQL on the developer's machine and in cloud sessions. Hosting is chosen before the first public pilot, from measured costs (D18) | Part of A5 (hosting deferred) |
+| Accounts | **One built-in development user** until sign-in is added. Ownership fields are real from the start (D15), so adding sign-in is a contained change. The provider is chosen before any second person uses VISION | Part of A5 (auth deferred) |
+| Web search | **Not in the first milestones.** ORACLE starts with GitHub and the free scholarly APIs. The paid API is chosen before the research-depth phase, by comparing candidates on real queries | A4 deferred |
+| Embeddings | **A small open-weight model running locally** in the workers. No key, no per-call cost, and ideas stay on the server | A2 |
+| Order of work | **Finish all remaining Phase 0 documents (P0-3 to P0-10) before product code**, as originally planned | — |
+| First milestone | **Idea → Checkpoint 1 for real:** the foundations (database, Project Model, proposal pipeline, Model Gateway, workflow) plus GENESIS end to end. It is the first slice of the Phase 1 walking skeleton. The skeleton still ends with every engine at minimum depth and all 28 sections (D13) | — |
+| Testers | **The owner only**, running locally with their own Groq key, until hosting and sign-in exist | — |
+
+**Network note:** this cloud environment currently blocks the scholarly APIs and the model hub. They are requested when work first needs them: verifying source terms in P0-6, and building ORACLE and the embedding setup in Phase 1.
