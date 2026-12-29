@@ -828,3 +828,16 @@ At the owner's request, product code starts now instead of after all Phase 0 doc
 - **Then:** GENESIS end to end to Checkpoint 1, completing Milestone 1.
 - **The remaining documents** (P0-6 research policy, P0-7 boundary policy, P0-8 evaluation plan, P0-9 VISION's own blueprint, P0-10 roadmap) are written alongside, each before the code that depends on it. P0-7's detection rules start as the simple rule set in the pipeline's boundary step and are replaced when P0-7 is approved.
 - **Code follows the approved specifications.** Where code needs a detail they don't fix, the detail is recorded in code comments and in this log, not invented silently.
+
+### D27 — Implementation details of the Project Model store and proposal pipeline *(recorded 2026-12-29, under D26)*
+
+The specifications leave these details open. The code settles them as follows, and none of them changes an approved rule.
+1. **References inside payloads are stored as keys** (e.g. `FR-012`), not internal UUIDs. Keys never change and are never reused (Spec 1.3). CORE still materialises every reference as an edge with real ids (Spec 7.1), recorded as `ref:<field>`, `evidenced_by` and `ref:assumption_refs`.
+2. **Fields owned by another writer start empty.** Where a creator can't fill a field that another writer owns (R2), the field is nullable or starts empty: ProjectContext `name` and `one_line` (null until GENESIS names the project), `project_types` (empty until GENESIS classifies it). The spec's "at least one project type" rule is checked when Intake exits.
+3. **The whole pipeline runs under a per-project lock,** in one transaction. Commits to one project are therefore serial, and what was validated is exactly what is committed. Rejections commit nothing but are logged with their step.
+4. **Step 3 also drops dependants:** when a claim is dropped, any operation in the same proposal that refers to it is dropped too, and an OpenQuestion records it. The same applies to step 4 after one regeneration, and to creates beyond the Spec 13 limits.
+5. **An engine may not retire a user-confirmed entity**, by the same protection rule as updates (Spec 3.3). It must suggest instead.
+6. **Step 4 skips the user's own text.** The boundary governs VISION's output.
+7. **The step 4 rule set is an initial one**, covering migrations, build and deployment config, scripts, long code blocks, and source-file-shaped text. P0-7 replaces it. The Guard-tier classifier plugs in later, behind the same interface.
+8. **Only the main branch is implemented.** EVOLVE's draft branches arrive with EVOLVE; the `branch` column is already in place.
+9. **Proposal-time gates:** step 5 checks reference resolution (including G15), reference types, base versions, cardinality and limits. Whole-model gates (G1, G14, G20, G21 and others) run at stage exits and Finalize, in the workflow.

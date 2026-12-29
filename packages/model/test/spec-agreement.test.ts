@@ -7,7 +7,7 @@ import { ENTITY_TYPES, REGISTRY, SECTION_OWNERS, typeByPrefix, writesOf } from "
  * These tests read the approved documents and check that the code agrees with them,
  * so the registry cannot drift from the Project Model Spec or the Engine Contracts.
  */
-const docs = join(__dirname, "../../../docs");
+const docs = join(import.meta.dirname, "../../../docs");
 const spec = readFileSync(join(docs, "PROJECT_MODEL_SPEC.md"), "utf8");
 const contracts = readFileSync(join(docs, "ENGINE_CONTRACTS.md"), "utf8");
 
