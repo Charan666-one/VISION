@@ -29,10 +29,11 @@ export const PROMPTS = {
 - out_of_domain_parts: parts that are not software or ML (such as custom hardware), if any.`,
   },
   intent: {
-    version: "genesis.intent@1",
+    version: "genesis.intent@3",
     task: `Task: reconstruct the intent.
 - problem: the user's problem in their terms, separated from the proposed solution. Who is affected, how they cope today, and why it matters.
-- objectives (1–6): what the project must achieve, each with a priority. Give each an id (O1, O2, ...).
+- objectives (1–6): what the project must achieve for its users, each with a priority. Hosting, cost and team limits are constraints, not objectives. Never put a number the user did not give (an accuracy, a speed, a user count) into an objective or outcome: record the wish for a target as an assumption instead.
+- basis.kind "user_stated" only for what the idea text says in substance; something that merely follows from the project context (such as its purpose) is an inference. Give each an id (O1, O2, ...).
 - outcomes: measurable signs that an objective is met, each tied to an objective id. Targets only if the user gave them; otherwise null.
 - personas (1–4): the real users; mark exactly one as primary. Give each an id (U1, U2, ...).
 - constraints: limits the user stated or that follow directly from the context (deadline, team, budget, platform).
@@ -40,10 +41,10 @@ export const PROMPTS = {
 If the idea is very vague, keep the reconstruction minimal and record what is missing as assumptions.`,
   },
   requirements: {
-    version: "genesis.requirements@1",
+    version: "genesis.requirements@2",
     task: `Task: write the requirements, grouped under features.
 - features (1–8): user-visible capabilities, each with an id (F1, F2, ...) and a MoSCoW priority.
-- each feature's requirements: "The system shall ..." statements about behaviour, never about technology; MoSCoW priority; 1–4 testable acceptance criteria; the objective keys it derives from; the persona keys it serves. Use "wont" for things deliberately left out of scope.
+- each feature's requirements: "The system shall ..." statements about behaviour, never about technology; MoSCoW priority; 1–4 testable acceptance criteria; the objective keys it derives from; the persona keys it serves. Use "wont" for things deliberately left out of scope, placed under the feature they would belong to; never create a feature just to hold out-of-scope items.
 - nfrs: quality requirements (performance, security, privacy, usability, accessibility and so on) that matter for this project, with a metric if one is natural. Do not set target values; they are estimated later.
 Refer to existing objectives and personas by their keys (such as OBJ-001, PER-001).`,
   },

@@ -17,6 +17,15 @@ export const Basis = z.strictObject({
 });
 export type Basis = z.infer<typeof Basis>;
 
+/**
+ * Models often write keys with typographic hyphens or spaces ("OBJ‑001", "OBJ – 001").
+ * Keys in model text are normalised to the canonical form before they are used or stored.
+ */
+const KEYLIKE = /\b([A-Z]{2,4})\s?[\u2010-\u2015\u2212-]\s?(\d{3,})\b/g;
+export function normalizeKeys(text: string): string {
+  return text.replace(KEYLIKE, "$1-$2");
+}
+
 /** Maps a model's local ids ("O1") and existing keys ("OBJ-003") to temp refs or keys. */
 export class RefMap {
   private next = 1;
@@ -32,7 +41,7 @@ export class RefMap {
 
   /** Resolves a reference; unknown references are dropped, not guessed. */
   resolve(id: string): string | null {
-    const t = id.trim();
+    const t = normalizeKeys(id.trim());
     if (KEY_PATTERN.test(t) && this.existing.has(t)) return t;
     return this.local.get(t) ?? null;
   }

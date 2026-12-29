@@ -102,4 +102,11 @@ describe("Model Gateway", () => {
     expect(durationMs("14m24s")).toBe(864_000);
     expect(durationMs("1m30.5s")).toBe(90_500);
   });
+
+  it("treats Groq's post-generation schema refusal as an invalid answer, with the field that broke", async () => {
+    const msg = "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/a' does not validate with /properties/a/maxLength: maxLength: got 358, want 300";
+    const { gw, sent } = gateway([{ status: 400, body: { error: { message: msg, type: "invalid_request_error", code: "json_validate_failed" } } }]);
+    await expect(gw.call(call)).rejects.toMatchObject({ kind: "invalid_output", message: expect.stringContaining("maxLength: got 358, want 300") });
+    expect(sent).toHaveLength(1);
+  });
 });

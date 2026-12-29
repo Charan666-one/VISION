@@ -38,3 +38,24 @@ export function serialize(entities: readonly StoredEntity[], relations: readonly
   const links = relations.filter((r) => r.kind === "link").map((r) => `${r.from_key} ${r.link_type} ${r.to_key}`);
   return [...lines, ...(links.length ? ["Links:", ...links.map((l) => `  ${l}`)] : [])].join("\n");
 }
+
+/** The headline field of an entity, for brief views. */
+export function headline(e: StoredEntity): string {
+  const p = e.payload;
+  return String(p.statement ?? p.name ?? p.question ?? p.description ?? p.text ?? p.raw_text ?? "");
+}
+
+/**
+ * A brief view: one line per entity (key, type, provenance, confidence, headline). For tasks that
+ * need to see the whole model but not every field, so a call stays within the provider's limits.
+ */
+export function serializeBrief(entities: readonly StoredEntity[], relations: readonly StoredRelation[] = [], maxChars = 200): string {
+  const lines = entities.map((e) => {
+    const mark = e.status === "confirmed" ? ", confirmed" : "";
+    const pr = e.payload.priority ? ` [${e.payload.priority}]` : "";
+    const h = headline(e);
+    return `[${e.key}] ${e.type}${pr} (${e.provenance.kind}, ${e.confidence.level}${mark}): ${h.length > maxChars ? `${h.slice(0, maxChars - 1)}…` : h}`;
+  });
+  const links = relations.filter((r) => r.kind === "link").map((r) => `${r.from_key} ${r.link_type} ${r.to_key}`);
+  return [...lines, ...(links.length ? [`Links: ${links.join("; ")}`] : [])].join("\n");
+}

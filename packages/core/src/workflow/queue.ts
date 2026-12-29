@@ -41,7 +41,15 @@ export interface TaskContext {
   submit: (proposal: unknown, opts?: { boundaryRegenerations?: number; producedBy?: Partial<ProducedBy> }) => Promise<SubmitResult | { status: "discarded" }>;
   /** Real progress only (Workflow Spec 4: no simulated progress). */
   progress: (done: number, total: number, label: string) => Promise<void>;
+  /**
+   * Time spent waiting for the model provider's rate window is not work: it moves the task's
+   * timeout back by that much, up to MAX_WAIT_EXTENSION_MS in all (D29).
+   */
+  extendDeadline: (ms: number) => void;
 }
+
+/** The most a task's timeout can be extended by provider waits (D29). */
+export const MAX_WAIT_EXTENSION_MS = 10 * 60_000;
 
 export type TaskHandler = (ctx: TaskContext) => Promise<TaskOutcome>;
 
@@ -153,7 +161,17 @@ export async function runOnce(db: Db, workerId: string, handlers: HandlerRegistr
   if (!job) return false;
   const entry = handlers[`${job.engine}.${job.task}`]!;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error("timeout")), job.timeout_ms);
+  let deadline = Date.now() + job.timeout_ms;
+  let extended = 0;
+  let timer = setTimeout(() => controller.abort(new Error("timeout")), job.timeout_ms);
+  const extendDeadline = (ms: number) => {
+    const add = Math.max(0, Math.min(ms, MAX_WAIT_EXTENSION_MS - extended));
+    if (!add || controller.signal.aborted) return;
+    extended += add;
+    deadline += add;
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(new Error("timeout")), deadline - Date.now());
+  };
   const beat = setInterval(() => void heartbeat(db, job.id, workerId), LEASE_MS / 3);
   const ctx: TaskContext = {
     db,
@@ -176,6 +194,7 @@ export async function runOnce(db: Db, workerId: string, handlers: HandlerRegistr
       );
     },
     progress: (done, total, label) => emit(db, job.project_id, "task_progress", { job: job.id, done, total, label }),
+    extendDeadline,
   };
   let outcome: TaskOutcome;
   try {
@@ -185,7 +204,7 @@ export async function runOnce(db: Db, workerId: string, handlers: HandlerRegistr
     ]);
   } catch (err) {
     const timedOut = controller.signal.aborted;
-    outcome = { status: "failed", reason: timedOut ? `timed out after ${job.timeout_ms} ms` : (err as Error).message, retryable: true };
+    outcome = { status: "failed", reason: timedOut ? `timed out after ${job.timeout_ms + extended} ms` : (err as Error).message, retryable: true };
   } finally {
     clearTimeout(timer);
     clearInterval(beat);

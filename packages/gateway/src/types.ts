@@ -34,6 +34,8 @@ export interface ModelCall {
   reasoningEffort?: "low" | "medium" | "high";
   meta: CallMeta;
   signal?: AbortSignal;
+  /** Told before the gateway waits for the provider (rate window or retry delay), with the wait in ms. */
+  onWait?: (ms: number) => void;
 }
 
 export interface ModelResult {

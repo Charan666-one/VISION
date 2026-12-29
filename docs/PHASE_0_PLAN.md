@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.17 · 2026-12-29 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.18 · 2026-12-29 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -856,6 +856,20 @@ The specifications leave these details open. The code settles them as follows, a
 5. **Not built yet:**
    - Refresh planning and the Impact Engine (Spec 11): the Refresh stage stops as `incomplete`;
    - draft-branch Merge;
-   - the budget guard and cost ledger, which arrive with the Model Gateway.
+   - the budget guard and cost ledger, which arrive with the Model Gateway (built: D29).
 
    Each lands with the first engine that needs it.
+
+### D29 — Implementation details of the Model Gateway and GENESIS *(recorded 2026-12-29, under D26)*
+
+1. **Initial tiers** (Architecture 5.1). Reasoning tier: `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b`. Fast tier: the reverse. Guard tier: `gpt-oss-20b`. All calls use Groq's strict JSON-schema output. These are starting values; the benchmark (P0-8) decides the final ones.
+2. **Every answer is checked twice.** Groq checks the schema after generation and refuses an answer that breaks a limit (such as a length). The same schema is then checked again in VISION. Either failure is repaired at most twice with the exact problem named (Engine Contracts 1.5).
+3. **The budget guard runs before each call.** It refuses a call whose worst-case cost would cross the project's ceiling ($1.00, D18), and the stage pauses as `paused_budget` (Workflow Spec 8) rather than failing. Every call, including failed ones, is written to the cost ledger with tokens, cost and latency.
+4. **Free-plan limits are respected, not fought.** On Groq's free plan this account allows 8,000 tokens per minute and 100 requests per day per model. The gateway reads the rate-limit headers and waits for the token window. A call too large for the window is refused as `too_large`. Time spent waiting for the provider extends the task's timeout, up to 10 minutes in all, because waiting is not a hung worker.
+5. **GENESIS reconstructs in three small calls:** intent (problem, objectives, outcomes, users, constraints, assumptions), then requirements grouped by feature, then the outside-in sketch. Each call reads what the previous one committed and fits within the free-plan window. Checkpoint 1 questions and the narratives read a brief one-line-per-item view of the model.
+6. **The model never handles keys.** It uses local ids ("O1", "F2"); code maps them to temp refs and keys. A reference to an unknown key is dropped, never guessed, and keys written with typographic hyphens are normalised.
+7. **No invented figures, enforced in code.** A number in an objective, outcome or NFR that does not appear in the user's own text makes the item rest on an Assumption saying the figure is VISION's estimate (Engine Contracts 1.4).
+8. **Question ranking is deterministic** (Engine Contracts 3, step 3). Score = impact if wrong (1–3) × (1 + entities linked to or resting on the items asked about). Questions about unknown items, and duplicates, are dropped, and at most 7 are kept (D14). Each question stores what VISION would assume, so "Let VISION assume" needs no model call.
+9. **Checkpoint 1 confirm makes the approved reconstruction the confirmed baseline.** Every still-proposed entity in CP1's shown set (Workflow Spec 5.1) is confirmed after the answers are applied. Items outside the shown set, such as NFRs, outcomes and `could`/`wont` requirements, stay `proposed`.
+10. **Re-running a task replaces only its own unconfirmed output.** On a revise or a retry, GENESIS retires what the same prompt produced earlier and is still unconfirmed. Confirmed items and the user's answers are kept and given to the model as fixed.
+11. **Prompts are versioned** (`genesis.intent@3` and so on), and every entity records the prompt version and model that produced it (D10).

@@ -16,6 +16,7 @@ export interface StructuredCall<S extends z.ZodType> {
   reasoningEffort?: "low" | "medium" | "high";
   meta: CallMeta;
   signal?: AbortSignal;
+  onWait?: (ms: number) => void;
 }
 
 export const MAX_REPAIRS = 2;
@@ -33,7 +34,7 @@ export async function callStructured<S extends z.ZodType>(gw: ModelGateway, c: S
   for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
     let r: ModelResult;
     try {
-      r = await gw.call({ tier: c.tier, system: c.system, user, schemaName: c.schemaName, schema: jsonSchema, maxOutputTokens: c.maxOutputTokens, reasoningEffort: c.reasoningEffort, meta: c.meta, signal: c.signal });
+      r = await gw.call({ tier: c.tier, system: c.system, user, schemaName: c.schemaName, schema: jsonSchema, maxOutputTokens: c.maxOutputTokens, reasoningEffort: c.reasoningEffort, meta: c.meta, signal: c.signal, onWait: c.onWait });
     } catch (err) {
       if (err instanceof GatewayError && err.kind === "invalid_output" && attempt < MAX_REPAIRS) {
         user = `${c.user}\n\nYour previous answer could not be used (${err.message}). Answer again, more briefly, within the schema.`;

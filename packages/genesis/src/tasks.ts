@@ -7,7 +7,9 @@ import {
   projectContextBlock,
   provenanceOf,
   serialize,
+  serializeBrief,
   submitInBatches,
+  normalizeKeys,
   type Basis,
   type Op,
   type ProjectContextView,
@@ -84,6 +86,27 @@ async function guarded(body: () => Promise<TaskOutcome>): Promise<TaskOutcome> {
   }
 }
 
+/**
+ * Numbers the user never wrote (an accuracy, a latency, a user count) are guesses. Code enforces
+ * the house rule "never invent statistics" (Engine Contracts 1.4): such an item rests on an
+ * Assumption that says so, instead of passing as an inference.
+ */
+export function inventedNumbers(text: string, source: string): string[] {
+  const have = new Set(source.match(/\d+(?:[.,]\d+)?/g) ?? []);
+  return [...new Set((text.match(/\d+(?:[.,]\d+)?/g) ?? []).filter((n) => !have.has(n)))];
+}
+
+/** Adds an Assumption for invented figures and makes the item rest on it. */
+function guardFigures(ops: Op[], refs: RefMap, source: string, _itemRef: string, type: string, text: string, prov: { provenance: { kind: string; assumption_refs: string[]; basis_note: string | null } }) {
+  const nums = inventedNumbers(text, source);
+  if (!nums.length || prov.provenance.kind === "user_stated") return prov;
+  const aref = refs.add(null);
+  ops.push({ op: "create", temp_ref: aref, type: "Assumption",
+    payload: { statement: `The figure${nums.length > 1 ? "s" : ""} ${nums.join(", ")} in this ${type === "NonFunctionalRequirement" ? "requirement" : type.toLowerCase()} ${nums.length > 1 ? "are" : "is"} VISION's estimate, not stated by the user: "${text.slice(0, 250)}"`.slice(0, 400), origin: "inferred_by_genesis", status: "unverified", validation_note: null, impact_if_wrong: "medium" },
+    ...inferred("A number the user did not give.") });
+  return { ...prov, provenance: { ...prov.provenance, kind: "assumption", assumption_refs: [...prov.provenance.assumption_refs, aref] } };
+}
+
 function isLive(e: StoredEntity) {
   return e.status === "proposed" || e.status === "stale";
 }
@@ -98,7 +121,7 @@ async function classify(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const { data, calls } = await callStructured(env.gw, {
     tier: "R", schemaName: "classify", schema: ClassifyOut, system: SYSTEM,
     user: `${text}\n\n${p.task}\nAllowed project types: web_app, mobile_app, backend_api, desktop_cli, data_system, classical_ml, deep_learning, llm_app.`,
-    maxOutputTokens: 1500, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal,
+    maxOutputTokens: 1500, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal, onWait: ctx.extendDeadline,
   });
   if (!data.is_english) {
     return { status: "needs_user", message: "VISION works in English in this version. Please describe your idea in English; it will not be translated." };
@@ -176,7 +199,7 @@ async function reconstruct(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const pa = PROMPTS.intent;
   const a = await callStructured(env.gw, {
     tier: "R", schemaName: "intent", schema: IntentOut, system: SYSTEM, user: `${context}\n\n${pa.task}`,
-    maxOutputTokens: 3500, reasoningEffort: "low", meta: meta(ctx, pa.version), signal: ctx.signal,
+    maxOutputTokens: 3500, reasoningEffort: "low", meta: meta(ctx, pa.version), signal: ctx.signal, onWait: ctx.extendDeadline,
   });
   const refsA = new RefMap(new Set(slice.byKey.keys()));
   const opsA: Op[] = [];
@@ -195,7 +218,8 @@ async function reconstruct(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   for (const o of a.data.objectives) {
     const ref = refsA.add(o.id);
     objectiveRefs.set(o.id, ref);
-    opsA.push({ op: "create", temp_ref: ref, type: "Objective", payload: { statement: o.statement, priority: o.priority }, ...provenanceOf(o.basis, refsA) });
+    const prov = guardFigures(opsA, refsA, text, ref, "Objective", o.statement, provenanceOf(o.basis, refsA));
+    opsA.push({ op: "create", temp_ref: ref, type: "Objective", payload: { statement: o.statement, priority: o.priority }, ...prov });
     opsA.push({ op: "link", link_type: "addresses", from: ref, to: problemRef });
   }
   for (const u of a.data.personas) {
@@ -206,7 +230,8 @@ async function reconstruct(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
     const obj = objectiveRefs.get(oc.objective_id) ?? refsA.resolve(oc.objective_id);
     const ref = refsA.add(null);
     const { objective_id: _o, basis, ...payload } = oc;
-    opsA.push({ op: "create", temp_ref: ref, type: "Outcome", payload, ...provenanceOf(basis, refsA) });
+    const prov = guardFigures(opsA, refsA, text, ref, "Outcome", [oc.description, oc.indicator, oc.target ?? ""].join(" "), provenanceOf(basis, refsA));
+    opsA.push({ op: "create", temp_ref: ref, type: "Outcome", payload, ...prov });
     if (obj) opsA.push({ op: "link", link_type: "measured_by", from: obj, to: ref });
   }
   for (const c of a.data.constraints) {
@@ -224,7 +249,7 @@ async function reconstruct(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const b = await callStructured(env.gw, {
     tier: "R", schemaName: "requirements", schema: RequirementsOut, system: SYSTEM,
     user: `${text}${answeredQuestions(slice)}\n\nThe reconstruction so far:\n${intentBlock}\n\n${pb.task}`,
-    maxOutputTokens: 4000, reasoningEffort: "low", meta: meta(ctx, pb.version), signal: ctx.signal,
+    maxOutputTokens: 4000, reasoningEffort: "low", meta: meta(ctx, pb.version), signal: ctx.signal, onWait: ctx.extendDeadline,
   });
   const refsB = new RefMap(new Set(slice.byKey.keys()));
   const opsB: Op[] = [];
@@ -243,7 +268,8 @@ async function reconstruct(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   for (const n of b.data.nfrs) {
     const ref = refsB.add(null);
     const { objective_ids, basis, ...rest } = n;
-    opsB.push({ op: "create", temp_ref: ref, type: "NonFunctionalRequirement", payload: { ...rest, target: null }, ...provenanceOf(basis, refsB) });
+    const prov = guardFigures(opsB, refsB, text, ref, "NonFunctionalRequirement", [n.statement, n.metric ?? ""].join(" "), provenanceOf(basis, refsB));
+    opsB.push({ op: "create", temp_ref: ref, type: "NonFunctionalRequirement", payload: { ...rest, target: null }, ...prov });
     for (const o of refsB.resolveAll(objective_ids)) if (slice.byKey.get(o)?.type === "Objective") opsB.push({ op: "link", link_type: "derives_from", from: ref, to: o });
   }
   const rb = await submitInBatches(ctxWith(ctx, pb.version, b.calls.at(-1)?.modelId), "GENESIS", opsB);
@@ -257,7 +283,7 @@ async function reconstruct(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const c = await callStructured(env.gw, {
     tier: "R", schemaName: "sketch", schema: SketchOut, system: SYSTEM,
     user: `${text}\n\nUsers, features and requirements:\n${reqBlock}\n\n${pc.task}`,
-    maxOutputTokens: 3000, reasoningEffort: "low", meta: meta(ctx, pc.version), signal: ctx.signal,
+    maxOutputTokens: 3000, reasoningEffort: "low", meta: meta(ctx, pc.version), signal: ctx.signal, onWait: ctx.extendDeadline,
   });
   const refsC = new RefMap(new Set(slice.byKey.keys()));
   const opsC: Op[] = [];
@@ -305,7 +331,7 @@ export function rankQuestions(
   const seen = new Set<string>();
   return candidates
     .map((c, index) => {
-      const about = [...new Set(c.about)].filter((k) => slice.byKey.has(k));
+      const about = [...new Set(c.about.map(normalizeKeys))].filter((k) => slice.byKey.has(k));
       return { index, about, score: IMPACT_WEIGHT[c.impact_if_wrong] * (1 + about.reduce((s, k) => s + dependents(k), 0)), q: c.question.trim().toLowerCase() };
     })
     .filter((c) => c.about.length > 0 && !seen.has(c.q) && (seen.add(c.q), true))
@@ -321,8 +347,8 @@ async function selectQuestions(env: Env, ctx: TaskContext): Promise<TaskOutcome>
   const p = PROMPTS.questions;
   const { data, calls } = await callStructured(env.gw, {
     tier: "R", schemaName: "questions", schema: QuestionsOut, system: SYSTEM,
-    user: `${text}\n\nThe reconstruction:\n${serialize(recon, slice.relations)}\n\n${p.task}`,
-    maxOutputTokens: 2500, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal,
+    user: `${text}\n\nThe reconstruction:\n${serializeBrief(recon)}\n\n${p.task}`,
+    maxOutputTokens: 2500, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal, onWait: ctx.extendDeadline,
   });
   const ranked = rankQuestions(data.candidates, slice);
   // Earlier questions from this task (a re-run) are withdrawn; the user's answers are never touched.
@@ -370,7 +396,7 @@ async function applyAnswers(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
     const { data, calls } = await callStructured(env.gw, {
       tier: "R", schemaName: "apply", schema, system: SYSTEM,
       user: `${intake(slice).text}\n\nItems that may be updated:\n${serialize(updatable)}\n\nThe user's answers:\n${real.map((q) => `- [${q.key}] ${splitQuestion(q.payload.question as string).question} → ${q.payload.resolution}`).join("\n")}\n\n${p.task}`,
-      maxOutputTokens: 3000, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal,
+      maxOutputTokens: 3000, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal, onWait: ctx.extendDeadline,
     });
     for (const u of data.updates as { key: string; payload: Record<string, unknown>; reason: string }[]) {
       const e = slice.byKey.get(u.key)!;
@@ -401,6 +427,12 @@ async function applyAnswers(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
 
 // ---------------------------------------------------------------- narratives §1–§6
 
+/** What each narrative call reads: §1–§3 the intent, §4–§6 the users and requirements. */
+const NARRATIVE_INPUTS: Record<number, readonly string[]> = {
+  1: ["ProjectContext", "Problem", "Objective", "Outcome", "UserPersona", "Feature", "Constraint", "SystemInput", "SystemOutput"],
+  4: ["UserPersona", "Feature", "FunctionalRequirement", "NonFunctionalRequirement", "Constraint"],
+};
+
 async function narratives(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const slice = await buildSlice(ctx.db, ctx.job.project_id, READS);
   const { text } = intake(slice);
@@ -409,14 +441,15 @@ async function narratives(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   for (const sections of [[1, 2, 3], [4, 5, 6]]) {
     const { data, calls } = await callStructured(env.gw, {
       tier: "R", schemaName: "narratives", schema: NarrativesOut, system: SYSTEM,
-      user: `${text}\n\nThe confirmed reconstruction:\n${serialize(recon, slice.relations)}\n\n${p.task}\nWrite sections ${sections.join(", ")} only.`,
-      maxOutputTokens: 3000, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal,
+      user: `${text}\n\nThe confirmed reconstruction:\n${serializeBrief(recon.filter((e) => NARRATIVE_INPUTS[sections[0]!]!.includes(e.type)), [], 240)}\n\n${p.task}\nWrite sections ${sections.join(", ")} only.`,
+      maxOutputTokens: 3000, reasoningEffort: "low", meta: meta(ctx, p.version), signal: ctx.signal, onWait: ctx.extendDeadline,
     });
     const ops: Op[] = [];
     let n = 1;
     for (const s of data.sections.filter((x) => sections.includes(x.section))) {
-      const mentions = [...new Set(s.mentions)].filter((k) => slice.byKey.has(k));
-      const payload = { section: s.section, text: s.text, mentions, not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
+      const text = normalizeKeys(s.text);
+      const mentions = [...new Set(s.mentions.map(normalizeKeys))].filter((k) => slice.byKey.has(k));
+      const payload = { section: s.section, text, mentions, not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
       const prov = { provenance: { kind: "derived" as const, excerpt_refs: [], assumption_refs: [], basis_note: "Written from the confirmed reconstruction." }, confidence: { level: "medium" as const, justification: "Summarises confirmed items." } };
       const existing = slice.ofType("SectionNarrative").find((x) => x.payload.section === s.section);
       if (!existing) ops.push({ op: "create", temp_ref: `new:${n++}`, type: "SectionNarrative", payload, ...prov });

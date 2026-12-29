@@ -59,7 +59,10 @@ export class ModelGateway {
         if (r.ok) return { ...r.result, attempts };
         lastError = r.error;
         if (r.fatal) throw new GatewayError(r.fatal, r.error);
-        if (r.waitMs) await this.sleep(r.waitMs);
+        if (r.waitMs) {
+          c.onWait?.(r.waitMs);
+          await this.sleep(r.waitMs);
+        }
       }
     }
     throw new GatewayError("unavailable", `the model service is unavailable: ${lastError}`);
@@ -76,7 +79,9 @@ export class ModelGateway {
     }
     // Wait for the provider's per-minute token window instead of failing (free-plan accounts).
     if (p && p.remainingTokens !== null && p.remainingTokens < estimatedTotal && p.resetAt > this.now()) {
-      await this.sleep(p.resetAt - this.now() + 50);
+      const wait = p.resetAt - this.now() + 50;
+      c.onWait?.(wait);
+      await this.sleep(wait);
     }
     const started = this.now();
     const body = {
@@ -110,7 +115,11 @@ export class ModelGateway {
     if (res.status >= 400) {
       const msg = errorMessage(text);
       // A schema the model could not satisfy in best-effort mode is an output problem, not a defect.
-      if (/json_validate_failed|failed to generate json/i.test(msg)) return this.failed(c, model, started, msg, 0, "invalid_output");
+      // Groq validates strict output after generation: an answer that broke a limit (such as maxLength)
+      // comes back as a 400 with code json_validate_failed. The caller repairs it (Engine Contracts 1.5).
+      if (/json_validate_failed|failed to generate json|does not match the expected schema/i.test(`${msg} ${text}`)) {
+        return this.failed(c, model, started, schemaErrorDetail(msg), 0, "invalid_output");
+      }
       return this.failed(c, model, started, `request refused (${res.status}): ${msg}`, 0, "rejected");
     }
     let json: { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
@@ -202,4 +211,10 @@ function errorMessage(text: string): string {
   } catch {
     return text.slice(0, 300);
   }
+}
+
+/** The useful part of a schema-validation error: which field broke which limit. */
+export function schemaErrorDetail(msg: string): string {
+  const m = /Error: (jsonschema: .*)$/s.exec(msg);
+  return m ? m[1]!.slice(0, 400) : msg.slice(0, 400);
 }

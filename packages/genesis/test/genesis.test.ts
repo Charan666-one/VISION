@@ -15,7 +15,7 @@ import {
 } from "@vision/core";
 import { DEFAULT_TIERS, ModelGateway, type Transport } from "@vision/gateway";
 import { freshDb, inference, newProject, proposal, create } from "../../core/test/helpers";
-import { ASSUME_MARKER, genesisHandlers, rankQuestions, splitQuestion } from "../src";
+import { ASSUME_MARKER, genesisHandlers, inventedNumbers, rankQuestions, splitQuestion } from "../src";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -38,7 +38,7 @@ const SCRIPT: Record<string, (body: string) => unknown> = {
       { id: "O1", statement: "Give each student a realistic day-by-day revision plan", priority: "must", basis: basis("user_stated") },
       { id: "O2", statement: "Show progress against the plan", priority: "should", basis: basis() },
     ],
-    outcomes: [{ objective_id: "O1", description: "Students follow a plan", indicator: "Share of planned sessions completed", target: null, timeframe: null, basis: basis() }],
+    outcomes: [{ objective_id: "O1", description: "Students follow a plan", indicator: "Share of planned sessions completed", target: "70% of sessions", timeframe: null, basis: basis() }],
     personas: [{ id: "U1", name: "Undergraduate student", description: "A student revising for end-of-term exams.", goals: ["Pass exams"], pain_points: ["Starts too late"], technical_proficiency: "medium", is_primary: true, basis: basis() }],
     constraints: [{ category: "team", statement: "One developer builds it.", hard: true, basis: basis("user_stated") }],
     assumptions: [{ id: "A1", statement: "Students upload notes as PDF files.", impact_if_wrong: "medium" }],
@@ -85,7 +85,7 @@ const SCRIPT: Record<string, (body: string) => unknown> = {
   },
   narratives: (body) => {
     const sections = /Write sections ([\d, ]+) only/.exec(body)![1]!.split(",").map((s) => Number(s.trim()));
-    return { sections: sections.map((n) => ({ section: n, text: `Section ${n} narrative for the revision planner, drawing on the problem and objectives.`, mentions: ["PRB-001", "OBJ-001", "NOPE-1"] })) };
+    return { sections: sections.map((n) => ({ section: n, text: `Section ${n} narrative for the revision planner, drawing on the problem (PRB\u2011001) and objectives.`, mentions: ["PRB\u2011001", "OBJ-001", "NOPE-1"] })) };
   },
 };
 
@@ -154,8 +154,13 @@ describe("GENESIS from idea to Checkpoint 1", () => {
     expect(of("ConceptualBlock")).toHaveLength(2);
     // The NFR rests on an assumption: its provenance links it.
     expect(of("NonFunctionalRequirement")[0]!.provenance).toMatchObject({ kind: "assumption", assumption_refs: ["ASM-002"] });
+    // An invented figure makes the outcome rest on an Assumption that says so.
+    const outcome = of("Outcome")[0]!;
+    expect(outcome.provenance.kind).toBe("assumption");
+    const why = active.find((e) => e.key === outcome.provenance.assumption_refs[0])!;
+    expect(why.payload.statement).toContain("The figure 70 in this outcome is VISION's estimate");
     // Provenance records the prompt version and model (D10).
-    expect(of("Problem")[0]!.produced_by).toMatchObject({ prompt_version: "genesis.intent@1", model_id: "openai/gpt-oss-120b" });
+    expect(of("Problem")[0]!.produced_by).toMatchObject({ prompt_version: "genesis.intent@3", model_id: "openai/gpt-oss-120b" });
 
     // Questions: ranked, the unresolvable one dropped, each carrying what VISION would assume.
     const questions = of("OpenQuestion").filter((q) => q.payload.target_checkpoint === 1 && (q.payload.question as string).includes(ASSUME_MARKER));
@@ -186,6 +191,7 @@ describe("GENESIS from idea to Checkpoint 1", () => {
     const narr = after.filter((e) => e.type === "SectionNarrative");
     expect(narr.map((n) => n.payload.section).sort()).toEqual([1, 2, 3, 4, 5, 6]);
     expect(narr[0]!.payload.mentions).toEqual(["PRB-001", "OBJ-001"]);
+    expect(narr[0]!.payload.text).toContain("(PRB-001)");
 
     // Every call is in the cost ledger.
     const cost = await costSummary(db, projectId);
@@ -237,6 +243,13 @@ describe("GENESIS from idea to Checkpoint 1", () => {
     await drain(db, "w1", genesisHandlers(gw));
     expect(calls).toEqual([]);
     expect((await getWorkflow(db, projectId))!.status).toBe("paused_budget");
+  });
+});
+
+describe("figures the user never gave", () => {
+  it("are detected against the user's own text", () => {
+    expect(inventedNumbers("Reach 80% accuracy for 2 crops", "Detect disease in 2 crops")).toEqual(["80"]);
+    expect(inventedNumbers("Plan for 12 weeks", "over 12 weeks")).toEqual([]);
   });
 });
 

@@ -285,4 +285,27 @@ describe("queue (Workflow Spec 4)", () => {
     }
     expect(order).toEqual(["A", "B", "A", "B", "A", "B"]);
   });
+
+  it("moves a task's timeout back by the time it waited for the provider, never beyond the cap", async () => {
+    const run = async (extendBy: number) => {
+      const { projectId } = await newProject(db);
+      await intake(projectId);
+      await startWorkflow(db, projectId);
+      await isolate(projectId);
+      await db.query(`UPDATE jobs SET timeout_ms = 150, max_attempts = 1 WHERE project_id = $1`, [projectId]);
+      const h: HandlerRegistry = {
+        "GENESIS.classify": { version: "0", run: async (ctx) => {
+          ctx.extendDeadline(extendBy);
+          await new Promise((r) => setTimeout(r, 400));
+          return classify(ctx);
+        } },
+      };
+      await runOnce(db, "w1", h);
+      const { rows } = await db.query(`SELECT status, error FROM jobs WHERE project_id = $1 AND task = 'classify'`, [projectId]);
+      return rows[0];
+    };
+    expect(await run(1000)).toMatchObject({ status: "succeeded" });
+    expect(await run(0)).toMatchObject({ status: "failed", error: "timed out after 150 ms" });
+  });
 });
+
