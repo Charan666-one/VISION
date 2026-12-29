@@ -1,0 +1,14 @@
+# Local development database (D20: local only). Start with: docker compose up -d
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: vision
+      POSTGRES_PASSWORD: vision
+      POSTGRES_DB: vision
+    ports:
+      - "5432:5432"
+    volumes:
+      - vision-db:/var/lib/postgresql/data
+volumes:
+  vision-db:
