@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.16 · 2026-12-29 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts and blueprint template approved)
+> **Status:** Draft for review · v0.17 · 2026-12-29 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -313,7 +313,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 | P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities. ✅ *Approved: [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) v1.0 (D19)* |
 | P0-3 | Engine contract specification: inputs, outputs, failure modes, prompting and retrieval strategy | P0-2 | Each engine fits on one page; no ownership overlaps ✅ *Approved: [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) v1.0 (D22)* |
 | P0-4 | Blueprint template specification: per-section required content, rendering rules, N/A policy, export formats | P0-2 | Template reviewed against two sample ideas ✅ *Approved: [`BLUEPRINT_TEMPLATE.md`](./BLUEPRINT_TEMPLATE.md) v1.0 (D24)* |
-| P0-5 | Workflow & checkpoint specification, including impact propagation | P0-3 | All of Section 6 specified, including failure and retry paths 🟡 *Drafted in [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md); awaiting review* |
+| P0-5 | Workflow & checkpoint specification, including impact propagation | P0-3 | All of Section 6 specified, including failure and retry paths ✅ *Approved: [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) v1.0 (D25)* |
 | P0-6 | Evidence & research policy: allowed sources, citation format, credibility scoring | P0-3 | Approved source list (see Q5) |
 | P0-7 | Boundary policy: allowlist, checks, refusal and hand-off behaviour | P0-1 | Test cases written for the boundary check |
 | P0-8 | Quality & evaluation plan: rubric, benchmark ideas, golden-blueprint protocol | P0-4 | Benchmark list and rubric frozen |
@@ -802,3 +802,21 @@ Every export (all variants, all four formats) carries:
 - template changes T1–T10 from the review against StudyMate and LeafCheck.
 
 P0-4 is complete. P0-8 (evaluation plan) can now start, and P0-5 (workflow) can start from P0-3.
+
+### D25 — Workflow specification approved; Project Model spec v1.2 *(decided 2026-12-29)*
+
+[`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) v1.0 is approved. That covers:
+- the full state machine, including the ScopeChange, Merge, Refresh and Reopen states;
+- stage tasks and exit gates;
+- the Validate order (VERITAS → QUANTUM → VERITAS);
+- the CP1 clarification round and own options at CP3;
+- jobs, leases, fair queueing and concurrency;
+- checkpoint shown sets and rules, with gate acknowledgement at export so that exactly four checkpoints remain;
+- refresh planning and the stop rule;
+- branch merge conflicts (resolving M3);
+- failure and retry paths;
+- per-stage time and budget with "degrade depth, don't fail".
+
+Correction E13 is applied: ResearchCoverage gains `status` and `failure_note`, and the Project Model spec is now **v1.2**.
+
+P0-5 is complete. Next: P0-6 (research policy).

@@ -1,6 +1,7 @@
 # PROJECT VISION — Workflow & Checkpoint Specification
 
-> **Status:** Draft for review · v0.1 · 2026-12-29
+> **Status:** ✅ Approved (D25) · v1.0 · 2026-12-29
+> **Change control:** a change to states, stage tasks, checkpoint shown sets, the stop rule or failure paths needs a new decision record.
 > **Phase 0 deliverable:** P0-5. Exit criterion: *all of the plan's Section 6 specified, including failure and retry paths* (checked in Section 11).
 > **Builds on:** D4, D5, D9, D13, D14 and D18 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md); the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) Sections 4.3–4.4; [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) v1.1 Sections 4 and 11; [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) v1.0.
 > **Resolves:** engine contracts item C2 (order of the Validate stage) and Project Model item M3 (conflicts when adopting a draft branch).
@@ -301,7 +302,7 @@ Every workflow transition, task result, checkpoint decision, merge and refresh i
 | Rule: export only when gates pass or are acknowledged | §3 Finalize, §5.2 |
 | **Failure and retry paths** | §7 for every stage, §4 for jobs, §8 for budget |
 
-**Result:** every element of the plan's Section 6 is specified, including failure and retry paths. ✅ The exit criterion for P0-5 is met, pending your review.
+**Result:** every element of the plan's Section 6 is specified, including failure and retry paths. ✅ The exit criterion for P0-5 is met (approved, D25).
 
 ---
 
@@ -309,7 +310,7 @@ Every workflow transition, task result, checkpoint decision, merge and refresh i
 
 | # | Item | Proposal / resolve in |
 |---|---|---|
-| W1 | **ResearchCoverage needs a status.** Today it has only `no_evidence_found`, so "the source was down" and "nothing exists" look the same | Add `status: enum{complete, partial, failed}` and `failure_note: string(300)?` to COV, as **correction E13** to the Project Model spec (v1.2). For approval with this document |
+| ~~W1~~ | ~~ResearchCoverage needs a status~~ | ✅ D25: correction E13 applied; the Project Model spec is now v1.2 |
 | W2 | Email or push notifications | After hosting and sign-in (D20) |
 | W3 | The per-stage budget shares in Section 8 | Measured on the benchmark in P0-9, then tuned |
 | W4 | Whether a second clarification round is needed in practice | Evaluation (P0-8) |

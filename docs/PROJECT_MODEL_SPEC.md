@@ -1,6 +1,6 @@
 # PROJECT VISION — Project Model Specification
 
-> **Status:** ✅ Approved · v1.1 · 2026-12-29. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22), so every field has exactly one writer.
+> **Status:** ✅ Approved · v1.2 · 2026-12-29. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22); v1.2 adds correction E13 from [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) (D25).
 > **Change control:** any change to entities, fields, link types or gates needs a new decision record in the Phase 0 Plan.
 > **Phase 0 deliverable:** P0-2. Exit criterion: *every one of the 28 blueprint sections traces to entities* (Section 10).
 > **Builds on:** D1–D16 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md) and the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4 and 6).
@@ -222,7 +222,7 @@ Columns: **Key** = key prefix · **Writer** = the engine(s) or actor allowed to 
 |---|---|---|---|---|
 | **Source** | SRC | ORACLE (via the Research Gateway) | 0..n | `source_type: enum{peer_reviewed, preprint, official_docs, open_source_repo, package, model_card, dataset_card, vendor_page, blog, forum, other}`, `title: string(400)`, `authors: list<string(120)>`, `year: int?`, `venue: string(200)?`, `url: string(500)`, `doi: string(100)?`, `arxiv_id: string(40)?`, `retrieved_at: datetime`, `resolution: enum{resolved, not_applicable}`, `credibility_tier: enum{1, 2, 3}`, `signals: {citations: int?, stars: int?, last_activity: date?, license: string(80)?, downloads: int?}` |
 | **SourceExcerpt** | EXC | ORACLE | 0..n | `source: ref<Source>`, `quote: text(1200)` (verbatim), `location: string(120)?` (section or page) |
-| **ResearchCoverage** | COV | ORACLE | one per category per research run | `category: enum{academic, open_source, commercial}`, `queries: list<string(200)>`, `result_count: int`, `searched_at: datetime`, `no_evidence_found: bool` |
+| **ResearchCoverage** | COV | ORACLE | one per category per research run | `category: enum{academic, open_source, commercial}`, `queries: list<string(200)>`, `result_count: int`, `searched_at: datetime`, `no_evidence_found: bool`, `status: enum{complete, partial, failed}`, `failure_note: string(300)?` (E13: a source outage is distinguishable from an empty result) |
 | **ExistingSolution** | EXS | ORACLE | 0..n | `name: string(120)`, `kind: enum{academic, open_source, commercial}`, `description: text(1000)`, `strengths: list<string(200)>`, `weaknesses: list<string(200)>`, `overlap: enum{none, partial, high}`, `url: string(500)?` |
 | **Approach** | APR | ORACLE | 0..n | `name: string(120)`, `description: text(1000)`, `typical_use: string(300)`, `pros: list<string(200)>`, `cons: list<string(200)>` |
 | **Limitation** | LIM | ORACLE or VERITAS; only the creator may update it (E7) | 0..n | `statement: string(400)`, `applies_to: ref<Approach\|ExistingSolution\|TechnologyOption>` |
@@ -577,3 +577,7 @@ Also clarified: CheckpointDecision is **not** an entity. It is the decision log 
 ### 14.3 Changes in v1.1 (D22)
 
 Corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2.2 are applied above: field-level ownership for Decision, Criterion, Metric and Risk; single owners for ExperimentPlan, TestStrategyItem and §1; creator ownership for Assumption, Limitation and Dataset; evidence required for learning-resource links; and routing for engine-addressed OpenQuestions. The resolved write-ownership matrix is in the engine contracts, Section 2.3.
+
+### 14.4 Changes in v1.2 (D25)
+
+**E13:** ResearchCoverage gains `status` (complete, partial, failed) and `failure_note`, so "a source was unavailable" is never confused with "nothing exists". Gate G12 passes only when every category's coverage is `complete` or `partial`, or when the user chose at Checkpoint 2 to continue with a `failed` category; that choice is recorded in the decision log ([`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) Section 7.1).
