@@ -820,3 +820,11 @@ P0-4 is complete. P0-8 (evaluation plan) can now start, and P0-5 (workflow) can 
 Correction E13 is applied: ResearchCoverage gains `status` and `failure_note`, and the Project Model spec is now **v1.2**.
 
 P0-5 is complete. Next: P0-6 (research policy).
+
+### D26 — Start building now, beginning with VISION CORE *(decided 2026-12-29, changes D20's order of work)*
+
+At the owner's request, product code starts now instead of after all Phase 0 documents. D20's other choices stand.
+- **First:** VISION CORE, the Milestone 1 foundations. That means the Project Model package (entity registry, envelope, ownership, links, proposal schema), the PostgreSQL store with append-only versions, the five-step proposal pipeline, the workflow state machine and the job queue.
+- **Then:** GENESIS end to end to Checkpoint 1, completing Milestone 1.
+- **The remaining documents** (P0-6 research policy, P0-7 boundary policy, P0-8 evaluation plan, P0-9 VISION's own blueprint, P0-10 roadmap) are written alongside, each before the code that depends on it. P0-7's detection rules start as the simple rule set in the pipeline's boundary step and are replaced when P0-7 is approved.
+- **Code follows the approved specifications.** Where code needs a detail they don't fix, the detail is recorded in code comments and in this log, not invented silently.
