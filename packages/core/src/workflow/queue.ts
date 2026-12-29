@@ -29,7 +29,9 @@ export type TaskOutcome =
   | { status: "succeeded"; summary?: Record<string, unknown> }
   | { status: "failed"; reason: string; retryable?: boolean }
   /** The task cannot go on without the user (e.g. the idea must be restated in English, D21). */
-  | { status: "needs_user"; message: string };
+  | { status: "needs_user"; message: string }
+  /** The project's budget cannot cover the task even at minimum depth (Workflow Spec 8). */
+  | { status: "paused_budget"; message: string };
 
 export interface TaskContext {
   db: Db;
@@ -120,6 +122,14 @@ export async function completeJob(db: Db, job: Job, workerId: string, outcome: T
         [job.project_id, outcome.message],
       );
       await emit(tx, job.project_id, "waiting_input", { stage: job.stage, message: outcome.message });
+    } else if (outcome.status === "paused_budget") {
+      // The job is put back unstarted, so a retry after the budget is raised runs it again.
+      await tx.query(`UPDATE jobs SET status = 'failed', error = $2, finished_at = now(), lease_until = NULL WHERE id = $1`, [job.id, outcome.message]);
+      await tx.query(
+        `UPDATE workflow_state SET status = 'paused_budget', status_reason = $2, updated_at = now() WHERE project_id = $1 AND status = 'running'`,
+        [job.project_id, outcome.message],
+      );
+      await emit(tx, job.project_id, "paused_budget", { stage: job.stage, message: outcome.message });
     } else if (outcome.retryable !== false && cur.attempts < cur.max_attempts) {
       await tx.query(`UPDATE jobs SET status = 'queued', error = $2, worker_id = NULL, lease_until = NULL WHERE id = $1`, [job.id, outcome.reason]);
       await emit(tx, job.project_id, "task_retrying", { job: job.id, task: `${job.engine}.${job.task}`, reason: outcome.reason });

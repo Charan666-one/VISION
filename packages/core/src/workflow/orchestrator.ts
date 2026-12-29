@@ -1,7 +1,8 @@
 import type { ProducedBy } from "@vision/model";
 import { inTransaction, type Db, type Tx } from "../db/pool";
 import { submitProposal } from "../pipeline/submit";
-import { projectVersion } from "../store/read";
+import { listEntities, projectVersion } from "../store/read";
+import { confirmEntitiesTx } from "../checkpoint-ops";
 import {
   DECISION_TASKS,
   EXIT_GATES,
@@ -41,6 +42,23 @@ export const TOLERATED_FAILURES: Partial<Record<WorkflowState, string[]>> = {
   Research: ["COGNITO.concepts_and_prerequisites"],
   Validate: ["QUANTUM.validate"],
   Evolve: ["EVOLVE.alternative_architecture", "EVOLVE.enhancements"],
+};
+
+/**
+ * What CORE does when a checkpoint's decision tasks have finished, before the state moves on.
+ * CP1 confirm: the reconstruction the user approved becomes the confirmed baseline (Workflow
+ * Spec 3.1 and 5.1): every still-proposed entity of the CP1 shown set is confirmed.
+ */
+export const CP1_SHOWN_TYPES = ["Problem", "Objective", "UserPersona", "FunctionalRequirement", "Constraint", "ProjectContext",
+  "SystemInput", "ProcessingStep", "SystemOutput", "Feature", "ConceptualBlock", "Assumption"] as const;
+
+const AFTER_DECISION: Record<string, (tx: Tx, projectId: string) => Promise<void>> = {
+  "CP1.confirm": async (tx, projectId) => {
+    const shown = (await listEntities(tx, projectId, { types: CP1_SHOWN_TYPES, statuses: ["proposed"] }))
+      // CP1 shows must and should requirements only (Workflow Spec 5.1).
+      .filter((e) => e.type !== "FunctionalRequirement" || ["must", "should"].includes(e.payload.priority as string));
+    if (shown.length) await confirmEntitiesTx(tx, projectId, shown.map((e) => e.key), CORE_ACTOR, "CP1.confirm");
+  },
 };
 
 export async function emit(q: Db | Tx, projectId: string, type: string, data: Record<string, unknown> = {}) {
@@ -144,6 +162,8 @@ export async function advance(db: Db, projectId: string): Promise<WorkflowRow> {
       ack = results.flatMap((r) => r.violations).filter((v) => v.severity === "acknowledgeable");
     }
     const event = isCheckpoint(w.state) ? w.decision! : "complete";
+    const after = isCheckpoint(w.state) ? AFTER_DECISION[`${w.state}.${event}`] : undefined;
+    if (after) await after(tx, projectId);
     moved = true;
     return transition(tx, w, event);
   });
@@ -233,7 +253,7 @@ export async function decide(db: Db, projectId: string, checkpoint: Checkpoint, 
 export async function retryStage(db: Db, projectId: string): Promise<WorkflowRow> {
   await inTransaction(db, async (tx) => {
     const w = await lockWorkflow(tx, projectId);
-    if (w.status !== "incomplete" && w.status !== "waiting_input") throw new Error(`nothing to retry (${w.state} is ${w.status})`);
+    if (w.status !== "incomplete" && w.status !== "waiting_input" && w.status !== "paused_budget") throw new Error(`nothing to retry (${w.state} is ${w.status})`);
     const r = await tx.query(
       `UPDATE jobs SET status = 'queued', attempts = 0, error = NULL, worker_id = NULL, lease_until = NULL
         WHERE project_id = $1 AND stage = $2 AND run_number = $3 AND status = 'failed'`,
