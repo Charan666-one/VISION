@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.14 · 2026-12-28 (Q1–Q10 decided; architecture, visual direction and Project Model approved)
+> **Status:** Draft for review · v0.15 · 2026-12-29 (Q1–Q10 decided; architecture, visual direction, Project Model and engine contracts approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -311,7 +311,7 @@ A blueprint is judged on six dimensions. The automated gates run in CORE; the re
 |---|---|---|---|
 | P0-1 | Product Definition | — | ✅ `PRODUCT_DEFINITION.md` agreed |
 | P0-2 | Project Model specification: entities, fields, relations, versioning, provenance | P0-1 | Every one of the 28 sections can be traced to entities. ✅ *Approved: [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) v1.0 (D19)* |
-| P0-3 | Engine contract specification: inputs, outputs, failure modes, prompting and retrieval strategy | P0-2 | Each engine fits on one page; no ownership overlaps 🟡 *Drafted in [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md); awaiting review* |
+| P0-3 | Engine contract specification: inputs, outputs, failure modes, prompting and retrieval strategy | P0-2 | Each engine fits on one page; no ownership overlaps ✅ *Approved: [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) v1.0 (D22)* |
 | P0-4 | Blueprint template specification: per-section required content, rendering rules, N/A policy, export formats | P0-2 | Template reviewed against two sample ideas |
 | P0-5 | Workflow & checkpoint specification, including impact propagation | P0-3 | All of Section 6 specified, including failure and retry paths |
 | P0-6 | Evidence & research policy: allowed sources, citation format, credibility scoring | P0-3 | Approved source list (see Q5) |
@@ -772,3 +772,11 @@ P0-2 is complete. P0-3 (engine contracts) and P0-4 (blueprint template) can now 
 ### D21 — Language: English only in v1 *(decided 2026-12-29)*
 
 Ideas are accepted, and blueprints written, in **English only** in v1. Prompts, the benchmark set, the quality checks, the research queries and the citation styles are built and measured in one language. GENESIS detects input in another language and asks the user to restate the idea in English, without trying to translate it. Other languages are a later enhancement, added only once each one can be evaluated properly.
+
+### D22 — Engine contracts approved; Project Model spec v1.1 *(decided 2026-12-29)*
+
+[`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) v1.0 is approved. That covers the shared run, context, prompt, output and failure contract; the cross-engine feedback rule; the ten engine pages; and the ownership rules R1–R4.
+
+Corrections E1–E12 are applied to [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md), which is now **v1.1**. Every field of every one of the 55 entity types has exactly one writer. QUANTUM gains a short Validate-stage task (overall effort range and risk scores before Checkpoint 2).
+
+P0-3 is complete. Next: P0-4 (blueprint template).

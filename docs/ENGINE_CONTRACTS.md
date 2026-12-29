@@ -1,6 +1,6 @@
 # PROJECT VISION — Engine Contract Specification
 
-> **Status:** Draft for review · v0.1 · 2026-12-29
+> **Status:** ✅ Approved (D22) · v1.0 · 2026-12-29
 > **Phase 0 deliverable:** P0-3. Exit criteria: *each engine fits on one page; no ownership overlaps* (Section 13 checks both).
 > **Builds on:** D1–D20 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md), the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4–5) and the approved [`PROJECT_MODEL_SPEC.md`](./PROJECT_MODEL_SPEC.md) (Sections 5–12).
 > **Scope:** what each engine reads, writes, owns, how it is prompted and given context, how it fails, and what it must never do. It describes engine *behaviour*. Prompt wording, code and exact schemas come in Phase 1, and must follow this document.
@@ -581,7 +581,7 @@ Both exit criteria are met, **subject to approval of E1–E12** as corrections t
 
 | # | Item | Proposal / resolve in |
 |---|---|---|
-| C1 | **Approve corrections E1–E12** to the Project Model spec (v1.0 → v1.1) | With this document |
+| ~~C1~~ | ~~Approve corrections E1–E12~~ | ✅ D22: applied; the Project Model spec is now v1.1 |
 | C2 | **Validate-stage order** is now: VERITAS pass 1 → QUANTUM short task → VERITAS verdict pass. Validate starts after COGNITO and ORACLE finish | Detailed in P0-5 (workflow) |
 | C3 | Concept cap of 12 (COGNITO) and the diagram split threshold of 40 nodes (HOLO) | Tuned in evaluation (P0-8) |
 | C4 | The quote-matching rule (exact match after whitespace normalisation) may reject quotes from PDFs with broken text extraction | Measured in P0-6 / Phase 1; fallback: fuzzy match above a high threshold, recorded in provenance |

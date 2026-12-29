@@ -1,6 +1,6 @@
 # PROJECT VISION — Project Model Specification
 
-> **Status:** ✅ Approved (D19) · v1.0 · 2026-12-28. Content is the same as v0.2, which added the GENESIS reconstruction entities required by [`UX_DESIGN_SPEC.md`](./UX_DESIGN_SPEC.md) Section 9.1.
+> **Status:** ✅ Approved · v1.1 · 2026-12-29. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22), so every field has exactly one writer.
 > **Change control:** any change to entities, fields, link types or gates needs a new decision record in the Phase 0 Plan.
 > **Phase 0 deliverable:** P0-2. Exit criterion: *every one of the 28 blueprint sections traces to entities* (Section 10).
 > **Builds on:** D1–D16 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md) and the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4 and 6).
@@ -210,6 +210,8 @@ Columns: **Key** = key prefix · **Writer** = the engine(s) or actor allowed to 
 |---|---|---|---|---|
 | **Concept** | CPT | COGNITO | 0..n | `name: string(100)`, `explanation: text(2000)` (at the project's `skill_level`), `why_it_matters: string(400)`, `difficulty: enum{basic, intermediate, advanced}` |
 | **Prerequisite** | PRQ | COGNITO | 0..n | `skill: string(120)`, `required_level: enum{basic, working, advanced}`, `team_has_it: enum{yes, partly, no, unknown}`, `learning_effort: Range<hours>?`, `resources: list<{title: string(200), url: string(500)?, excerpt_ref: ref<SourceExcerpt>?}>` |
+
+*E11:* a `resources` item with a `url` **must** have an `excerpt_ref` to a stored SourceExcerpt (D3). ORACLE retrieves learning resources; COGNITO links them.
 | **GlossaryTerm** | GLO | COGNITO | 0..n | `term: string(80)`, `definition: string(500)` |
 
 ### 5.4 Evidence (ORACLE)
@@ -223,7 +225,7 @@ Columns: **Key** = key prefix · **Writer** = the engine(s) or actor allowed to 
 | **ResearchCoverage** | COV | ORACLE | one per category per research run | `category: enum{academic, open_source, commercial}`, `queries: list<string(200)>`, `result_count: int`, `searched_at: datetime`, `no_evidence_found: bool` |
 | **ExistingSolution** | EXS | ORACLE | 0..n | `name: string(120)`, `kind: enum{academic, open_source, commercial}`, `description: text(1000)`, `strengths: list<string(200)>`, `weaknesses: list<string(200)>`, `overlap: enum{none, partial, high}`, `url: string(500)?` |
 | **Approach** | APR | ORACLE | 0..n | `name: string(120)`, `description: text(1000)`, `typical_use: string(300)`, `pros: list<string(200)>`, `cons: list<string(200)>` |
-| **Limitation** | LIM | ORACLE, VERITAS | 0..n | `statement: string(400)`, `applies_to: ref<Approach\|ExistingSolution\|TechnologyOption>` |
+| **Limitation** | LIM | ORACLE or VERITAS; only the creator may update it (E7) | 0..n | `statement: string(400)`, `applies_to: ref<Approach\|ExistingSolution\|TechnologyOption>` |
 
 `resolution = resolved` is **required** for `peer_reviewed` and `preprint` sources (D11). `credibility_tier` is derived deterministically from `source_type`: 1 = peer_reviewed, official_docs; 2 = preprint, open_source_repo, package, model_card, dataset_card; 3 = vendor_page, blog, forum, other.
 
@@ -231,12 +233,12 @@ Columns: **Key** = key prefix · **Writer** = the engine(s) or actor allowed to 
 
 | Entity | Key | Writer | Card. | Payload fields |
 |---|---|---|---|---|
-| **Assumption** | ASM | GENESIS, VERITAS, any engine (create only) | 0..n | `statement: string(400)`, `origin: enum{inferred_by_genesis, user_let_vision_assume, inferred_by_engine}`, `status: enum{unverified, validated, invalidated}`, `validation_note: string(600)?`, `impact_if_wrong: enum{low, medium, high}` |
+| **Assumption** | ASM | any engine creates; the creator owns it, except VERITAS owns `status` and `validation_note` (E9) | 0..n | `statement: string(400)`, `origin: enum{inferred_by_genesis, user_let_vision_assume, inferred_by_engine}`, `status: enum{unverified, validated, invalidated}`, `validation_note: string(600)?`, `impact_if_wrong: enum{low, medium, high}` |
 | **FeasibilityFinding** | FEA | VERITAS | 0..n | `dimension: enum{technical, data, skill, time, cost, legal_ethical}`, `finding: text(1000)`, `effect: enum{supports, concern, blocker}` |
 | **FeasibilityVerdict** | VRD | VERITAS | exactly 1 active after Validate | `verdict: enum{proceed, proceed_with_changes, reconsider}`, `reasoning: text(2000)`, `required_changes: list<string(300)>` |
 | **DifferentiationPoint** | DIF | VERITAS | 0..n | `statement: string(400)`, `compared_to: list<ref<ExistingSolution>>[1..]`, `strength: enum{weak, moderate, strong}` |
-| **Risk** | RSK | VERITAS; QUANTUM (likelihood and impact estimates) | 0..n | `statement: string(400)`, `category: enum{technical, schedule, cost, skill, data, legal_ethical, dependency, security, other}`, `likelihood: int (1–5)`, `impact: int (1–5)`, `score: int` (**derived:** likelihood × impact, set by CORE), `mitigation: string(600)?`, `contingency: string(600)?` |
-| **TestStrategyItem** | TST | VERITAS (ATLAS contributes through proposals reviewed by VERITAS) | 0..n | `level: enum{unit, integration, system, acceptance, performance, security, usability, ml_evaluation}`, `description: string(500)`, `method: string(300)`, `exit_criterion: string(300)` |
+| **Risk** | RSK | VERITAS; QUANTUM owns `likelihood` and `impact`; CORE owns `score` (E6) | 0..n | `statement: string(400)`, `category: enum{technical, schedule, cost, skill, data, legal_ethical, dependency, security, other}`, `likelihood: int (1–5)`, `impact: int (1–5)`, `score: int` (**derived:** likelihood × impact, set by CORE), `mitigation: string(600)?`, `contingency: string(600)?` |
+| **TestStrategyItem** | TST | VERITAS (E5) | 0..n | `level: enum{unit, integration, system, acceptance, performance, security, usability, ml_evaluation}`, `description: string(500)`, `method: string(300)`, `exit_criterion: string(300)` |
 
 ### 5.6 Architecture (ATLAS)
 
@@ -249,8 +251,8 @@ Columns: **Key** = key prefix · **Writer** = the engine(s) or actor allowed to 
 | **DataStore** | DST | ATLAS | 0..n | `name: string(80)`, `kind: enum{relational, document, key_value, vector, object, search, cache, file, other}`, `holds: list<ref<DataEntity>>`, `rationale: string(400)` |
 | **InfrastructureElement** | INF | ATLAS | 0..n | `name: string(80)`, `kind: enum{compute, hosting, network, storage, queue, cdn, monitoring, ci_cd, gpu, third_party_service}`, `description: string(400)`, `sizing: string(300)?` |
 | **TechnologyOption** | TEC | ATLAS; ORACLE (evidence) | 0..n | `name: string(80)`, `category: enum{language, framework, library, database, model, hosting, service, tool, other}`, `description: string(400)`, `maturity: enum{emerging, established, mature}`, `learning_cost: enum{low, medium, high}`, `license: string(80)?` |
-| **Decision** | DEC | ATLAS, QUANTUM (recommendation), user (choice) | 0..n | `question: string(300)`, `options: list<ref<TechnologyOption\|ArchitectureVariant>>[1..]`, `recommended: ref<TechnologyOption\|ArchitectureVariant>?`, `chosen: ref<TechnologyOption\|ArchitectureVariant>?`, `rationale: text(1500)?`, `status: enum{open, recommended, decided}`, `decided_by: enum{user_choice, accepted_recommendation, user_override}?` |
-| **Criterion** | CRT | QUANTUM, ATLAS | 0..n | `decision: ref<Decision>`, `name: string(80)`, `description: string(300)`, `weight: number` (0–1; the weights of one decision add up to 1) |
+| **Decision** | DEC | ATLAS (`question`, `options`, `rationale`); QUANTUM (`recommended`, status → recommended); user (`chosen`, `decided_by`); CORE (status → decided) (E1) | 0..n | `question: string(300)`, `options: list<ref<TechnologyOption\|ArchitectureVariant>>[1..]`, `recommended: ref<TechnologyOption\|ArchitectureVariant>?`, `chosen: ref<TechnologyOption\|ArchitectureVariant>?`, `rationale: text(1500)?`, `status: enum{open, recommended, decided}`, `decided_by: enum{user_choice, accepted_recommendation, user_override}?` |
+| **Criterion** | CRT | ATLAS; QUANTUM owns `weight` (E2) | 0..n | `decision: ref<Decision>`, `name: string(80)`, `description: string(300)`, `weight: number` (0–1; the weights of one decision add up to 1) |
 | **Score** | SCR | QUANTUM | 0..n | `decision: ref<Decision>`, `option: ref<TechnologyOption\|ArchitectureVariant>`, `criterion: ref<Criterion>`, `value: number` (0–10), `justification: string(400)` |
 
 ### 5.7 Relations as entities (NEXUS)
@@ -301,7 +303,7 @@ New links (added to 7.2): `part_of` FR → Feature (GENESIS) · `refined_into` C
 
 | Entity | Key | Writer | Card. | Payload fields |
 |---|---|---|---|---|
-| **OpenQuestion** | OQ | any engine, user, system | 0..n | `question: string(400)`, `raised_by: string(80)`, `severity: enum{informational, affects_section, affects_verdict}`, `about: list<ref<any>>`, `target_checkpoint: int (1–4)?`, `state: enum{open, answered, deferred}`, `resolution: text(1000)?` |
+| **OpenQuestion** | OQ | any engine, user, system | 0..n | `question: string(400)`, `raised_by: string(80)`, `severity: enum{informational, affects_section, affects_verdict}`, `about: list<ref<any>>`, `target_checkpoint: int (1–4)?`, `state: enum{open, answered, deferred}`, `resolution: text(1000)?`, `route: enum{owner_engine, checkpoint}` (E12: an engine-addressed question goes back to the owning engine once, then to the next checkpoint) |
 | **SectionNarrative** | NAR | the section's owning engine (plan Section 5) | 1 per section 1–28 | `section: int (1–28)`, `text: text(6000)`, `mentions: list<ref<any>>`, `not_applicable: bool`, `na_justification: string(400)?`, `depth: enum{basic, standard, deep}`, `gaps_note: string(600)?` (a shallow section says so, D13) |
 
 ---
@@ -312,11 +314,11 @@ Enabled when `ProjectContext.enabled_packs` contains `ml_data` (set from GENESIS
 
 | Entity | Key | Writer | Card. | Payload fields |
 |---|---|---|---|---|
-| **Dataset** | DS | ORACLE (found), ATLAS (designed) | 0..n | `name: string(120)`, `access: enum{public, on_request, private, to_be_collected}`, `modality: enum{tabular, text, image, audio, video, time_series, graph, multimodal}`, `size: string(120)?`, `license: string(80)?`, `labeling_needed: bool`, `labeling_effort: Range<hours>?`, `bias_notes: string(600)?`, `source: ref<Source>?` |
+| **Dataset** | DS | ORACLE (found) or ATLAS (to be collected); only the creator may update it (E8) | 0..n | `name: string(120)`, `access: enum{public, on_request, private, to_be_collected}`, `modality: enum{tabular, text, image, audio, video, time_series, graph, multimodal}`, `size: string(120)?`, `license: string(80)?`, `labeling_needed: bool`, `labeling_effort: Range<hours>?`, `bias_notes: string(600)?`, `source: ref<Source>?` |
 | **ModelOption** | MOD | ATLAS | 0..n | `name: string(100)`, `approach: enum{no_ml_rules, classical_ml, deep_learning, pretrained_finetune, llm_prompting, llm_rag, llm_finetune, hybrid}`, `pretrained: bool`, `size_note: string(200)?`, `description: string(600)` |
-| **Metric** | MET | ATLAS, VERITAS | 0..n | `name: string(80)`, `definition: string(400)`, `target: string(80)?`, `higher_is_better: bool` |
+| **Metric** | MET | ATLAS; VERITAS owns `target` (E3) | 0..n | `name: string(80)`, `definition: string(400)`, `target: string(80)?`, `higher_is_better: bool` |
 | **Baseline** | BSL | ORACLE | 0..n | `metric: ref<Metric>`, `value: string(60)`, `context: string(400)` (dataset, setting); **must** have `provenance.kind = evidence` |
-| **ExperimentPlan** | EXP | ATLAS, VERITAS | 0..n | `hypothesis: string(400)`, `compares: list<ref<ModelOption>>[1..]`, `datasets: list<ref<Dataset>>`, `metrics: list<ref<Metric>>[1..]`, `ablations: list<string(200)>` — a design artefact: VISION never runs it (D8) |
+| **ExperimentPlan** | EXP | VERITAS (E4) | 0..n | `hypothesis: string(400)`, `compares: list<ref<ModelOption>>[1..]`, `datasets: list<ref<Dataset>>`, `metrics: list<ref<Metric>>[1..]`, `ablations: list<string(200)>` — a design artefact: VISION never runs it (D8) |
 
 Pack additions to core types: `Component.kind = ml_model` must link to at least 1 ModelOption (`realises`, 7.2); `TestStrategyItem.level = ml_evaluation` must `verify` at least 1 Metric.
 
@@ -518,11 +520,11 @@ Write permissions are the engine **manifest** `writes` (Architecture 4.1). CORE 
 |---|---|---|
 | GENESIS | IDEA, CTX, TM, prior clarification answers, OQ | PRB, OBJ, OUT, PER, FR, NFR (except `target`), CON, ASM, SIN, PRC, SOUT, FEAT, BLK, CTX `name`, `one_line`, `project_types` and `enabled_packs`, NAR §1–§6 |
 | COGNITO | CTX, TM, FR, NFR, CMP, TEC | CPT, PRQ, GLO, NAR §7–§8 |
-| ORACLE | PRB, FR, CPT, CTX tags | SRC, EXC, COV, EXS, APR, LIM, DS (found), BSL, NAR §9 |
-| VERITAS | All of the above; later CMP, IFC, EST, DEC | ASM (status), FEA, VRD, DIF, RSK (except likelihood and impact estimates), TST, LIM, MET, EXP, NAR §10–§12, §23, §27 |
-| ATLAS | Intent, requirements, validation, evidence, CPT | CMP, RSP, IFC, DEN, DST, INF, TEC, DEC (options and recommendation), CRT, DS (designed), MOD, MET, EXP, NAR §13–§15, §18–§21 |
+| ORACLE | PRB, FR, FEAT, CPT, PRQ, CTX tags | SRC, EXC, COV, EXS, APR, BSL, LIM and DS it creates (found), NAR §9 |
+| VERITAS | All of the above; later CMP, IFC, EST, DEC, MET, MOD, DS | ASM `status` and `validation_note`, FEA, VRD, DIF, RSK (not `likelihood`, `impact`, `score`), TST, EXP, MET `target`, LIM it creates, NAR §10–§12, §23, §27 |
+| ATLAS | Intent, requirements, validation, evidence, CPT | CMP, RSP, IFC, DEN, DST, INF, TEC, MOD, MET (not `target`), DEC (`question`, `options`, `rationale`), CRT (not `weight`), DS it creates (to be collected), NAR §13–§15, §18–§21 |
 | NEXUS | CMP, IFC, DEN, DST, INF, EST, TM | DEP, DFL, MLS, WP, NAR §16–§17, §26 |
-| QUANTUM | CMP, INF, NFR, TEC, DEC, CRT, WP, TM, CTX, RSK | EST, SCR, CRT, NFR `target`, RSK likelihood and impact, DEC `recommended`, NAR §22 |
+| QUANTUM | CMP, INF, NFR, TEC, DEC, CRT, WP, TM, CTX, RSK, ASM, FEA | EST, SCR, CRT `weight`, NFR `target`, RSK `likelihood` and `impact`, DEC `recommended` (status → recommended), NAR §22. Also runs a short task in Validate (E6) |
 | EVOLVE | Everything (read-only on main) | VAR, ENH, IMR `summary`, NAR §24–§25; any type **on its own draft branch only** |
 | HOLO | Everything | Nothing (render service, ADR-010) |
 | CORE (system) | Everything | Envelope fields, derived fields (Risk `score`, Source `credibility_tier`), status changes, IMR (computed part), OQ, NAR §28 |
@@ -571,3 +573,7 @@ Also clarified: CheckpointDecision is **not** an entity. It is the decision log 
 | M2 | Whether `Range` needs a distribution type for Monte Carlo (deferred depth, D13) | QUANTUM deepening (Phase 3) |
 | M3 | Merge-conflict presentation when adopting a draft branch after main moved on | P0-5 (workflow specification) |
 | M4 | Retention of rejected and superseded history (forever, or compacted after N versions) | P0-9, against storage cost |
+
+### 14.3 Changes in v1.1 (D22)
+
+Corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2.2 are applied above: field-level ownership for Decision, Criterion, Metric and Risk; single owners for ExperimentPlan, TestStrategyItem and §1; creator ownership for Assumption, Limitation and Dataset; evidence required for learning-resource links; and routing for engine-addressed OpenQuestions. The resolved write-ownership matrix is in the engine contracts, Section 2.3.
