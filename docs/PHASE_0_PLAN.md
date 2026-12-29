@@ -829,7 +829,7 @@ At the owner's request, product code starts now instead of after all Phase 0 doc
 - **The remaining documents** (P0-6 research policy, P0-7 boundary policy, P0-8 evaluation plan, P0-9 VISION's own blueprint, P0-10 roadmap) are written alongside, each before the code that depends on it. P0-7's detection rules start as the simple rule set in the pipeline's boundary step and are replaced when P0-7 is approved.
 - **Code follows the approved specifications.** Where code needs a detail they don't fix, the detail is recorded in code comments and in this log, not invented silently.
 
-### D27 — Implementation details of the Project Model store and proposal pipeline *(recorded 2026-12-29, under D26)*
+### D27 — Implementation details of the Project Model store and proposal pipeline *(recorded 2026-12-29, under D26; item 10 accepted by the owner)*
 
 The specifications leave these details open. The code settles them as follows, and none of them changes an approved rule.
 1. **References inside payloads are stored as keys** (e.g. `FR-012`), not internal UUIDs. Keys never change and are never reused (Spec 1.3). CORE still materialises every reference as an edge with real ids (Spec 7.1), recorded as `ref:<field>`, `evidenced_by` and `ref:assumption_refs`.
