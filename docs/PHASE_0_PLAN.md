@@ -841,3 +841,21 @@ The specifications leave these details open. The code settles them as follows, a
 7. **The step 4 rule set is an initial one**, covering migrations, build and deployment config, scripts, long code blocks, and source-file-shaped text. P0-7 replaces it. The Guard-tier classifier plugs in later, behind the same interface.
 8. **Only the main branch is implemented.** EVOLVE's draft branches arrive with EVOLVE; the `branch` column is already in place.
 9. **Proposal-time gates:** step 5 checks reference resolution (including G15), reference types, base versions, cardinality and limits. Whole-model gates (G1, G14, G20, G21 and others) run at stage exits and Finalize, in the workflow.
+10. **Field owners on confirmed entities (clarifies Spec 3.3).** Two approved rules conflicted. The ownership matrix gives GENESIS `name`, `one_line`, `project_types` and `enabled_packs` on the user's ProjectContext, but Spec 3.3 blocks engines from changing confirmed entities, and the user's own entities are confirmed from the start. Resolution:
+    - a confirmed entity blocks every change except one: the **field's own owner (R2) may fill a field the user did not write**;
+    - anything the user wrote or edited can still only be suggested.
+
+    The same applies to Decision `recommended` (QUANTUM) beside the user's `chosen`.
+
+### D28 — Implementation details of the workflow and job queue *(recorded 2026-12-29, under D26)*
+
+1. **The whole state machine and every stage's task plan are data.** Tests compare them with the approved diagram and the stage table in [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md).
+2. **A stage whose engine is not built yet waits.** Its jobs stay queued until a worker with that engine runs, so nothing is faked. A stage that needs a gate not built yet stops as `incomplete` and names the gate.
+3. **The status `waiting_input`** is added for Intake waiting for a restated idea (D21). Workflow Spec 3 describes the wait but lists no status for it.
+4. **Tolerated failures** follow Workflow Spec 7.1: COGNITO in Research, QUANTUM's Validate task and EVOLVE's tasks let the stage go on. Every other failed task makes the stage `incomplete`.
+5. **Not built yet:**
+   - Refresh planning and the Impact Engine (Spec 11): the Refresh stage stops as `incomplete`;
+   - draft-branch Merge;
+   - the budget guard and cost ledger, which arrive with the Model Gateway.
+
+   Each lands with the first engine that needs it.

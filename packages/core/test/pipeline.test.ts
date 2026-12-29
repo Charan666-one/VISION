@@ -186,6 +186,27 @@ describe("protection of user-confirmed content (Spec 3.3)", () => {
   });
 });
 
+describe("field owners on confirmed entities (D27.10)", () => {
+  const CTX = { name: null, one_line: null, purpose: "academic", deadline: null, team_size: 1, skill_level: "beginner", hours_per_week: null, monthly_budget: null, project_types: [], enabled_packs: [] };
+  const user = (id: string) => ctxFor(id, "user");
+
+  it("lets GENESIS fill its own fields on the user's context, but nothing else, and never what the user wrote", async () => {
+    const { projectId } = await newProject(db);
+    await submitProposal(db, user(projectId), proposal("user", [create(1, "ProjectContext", CTX, { ...inference, kind: "user_stated" })]));
+    const ctxRow = await getEntity(db, projectId, "CTX-001");
+    expect(ctxRow?.status).toBe("confirmed");
+    expect(ctxRow?.user_edited_fields).not.toContain("project_types");
+    const upd = (base: number, payload: object) =>
+      submitProposal(db, ctxFor(projectId, "GENESIS"), proposal("GENESIS", [{ op: "update", id: "CTX-001", base_version: base, payload, provenance: inference, confidence: { level: "high", justification: "j" } }]));
+    expect((await upd(1, { ...CTX, project_types: ["web_app"], name: "StudyMate" })).status).toBe("committed");
+    expect((await upd(2, { ...CTX, project_types: ["web_app"], name: "StudyMate", purpose: "startup" })).status).toBe("rejected");
+    // The user renames the project; from then on GENESIS can only suggest a name.
+    await submitProposal(db, user(projectId), proposal("user", [{ op: "update", id: "CTX-001", base_version: 2, payload: { ...CTX, project_types: ["web_app"], name: "RevisePal" }, provenance: { ...inference, kind: "user_stated" }, confidence: { level: "high", justification: "j" } }]));
+    const r = await upd(3, { ...CTX, project_types: ["web_app"], name: "StudyMate" });
+    expect(r.status === "rejected" && r.issues.map((i) => i.code)).toContain("user_edited_requires_suggest");
+  });
+});
+
 describe("step 3: evidence", () => {
   it("drops a claim marked as evidence with no stored excerpt, keeps the rest, and records why", async () => {
     const { projectId } = await newProject(db);

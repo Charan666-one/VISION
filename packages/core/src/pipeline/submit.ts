@@ -228,7 +228,11 @@ class Run {
           if (outside.length) bad(i, "field_not_owned", `${w} may not change ${target.key}: ${outside.join(", ")}`);
         }
         if (op.op === "update" && w !== "user") {
-          if (target.status === "confirmed") {
+          // D27.10: on a confirmed entity, a field's own owner (R2) may still fill a field the
+          // user did not edit; every other change must be suggested (Spec 3.3).
+          const ownFields = REGISTRY[target.type].ownership.fields;
+          const notOwn = changed.filter((f) => !ownFields[f]?.owners.includes(w));
+          if (target.status === "confirmed" && notOwn.length) {
             bad(i, "confirmed_requires_suggest", `${target.key} is confirmed; propose a suggested change instead`);
           }
           const edited = changed.filter((f) => target.user_edited_fields.includes(f));
@@ -401,7 +405,7 @@ class Run {
           confidence: op.confidence,
           producedBy: ctx.producedBy,
           creator: ctx.writer,
-          userEditedFields: isUser ? Object.keys(this.payloads.get(i)!) : [],
+          userEditedFields: isUser ? userWrittenFields(op.type, this.payloads.get(i)!) : [],
         });
         this.byKey.set(e.key, e);
         touched.push(e);
@@ -493,6 +497,12 @@ class Run {
       questions,
     };
   }
+}
+
+/** Fields the user actually wrote on create: not fields owned by another writer that the user left at their initial value. */
+function userWrittenFields(type: EntityTypeName, payload: Record<string, unknown>): string[] {
+  const owned = REGISTRY[type].ownership.fields;
+  return Object.keys(payload).filter((f) => !owned[f] || canonical(payload[f]) !== canonical(owned[f]!.initial));
 }
 
 function isMainWriter(w: Writer, target: StoredEntity): boolean {

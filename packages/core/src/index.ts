@@ -8,3 +8,7 @@ export * from "./pipeline/types";
 export { checkBoundary, type BoundaryFlag, type BoundaryClassifier } from "./pipeline/boundary";
 export { submitProposal, ACTIVE_LIMITS } from "./pipeline/submit";
 export * from "./checkpoint-ops";
+export * from "./workflow/definition";
+export * from "./workflow/gates";
+export * from "./workflow/orchestrator";
+export * from "./workflow/queue";

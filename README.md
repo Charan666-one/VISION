@@ -30,3 +30,26 @@ GENESIS · COGNITO · ORACLE · VERITAS · NEXUS · ATLAS · QUANTUM · HOLO · 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Development
+
+VISION CORE is being built in TypeScript (D20, D26):
+- [`packages/model`](packages/model): the Project Model as code, meaning the entity types, ownership, links and proposal format;
+- [`packages/core`](packages/core): the PostgreSQL store, the five-step proposal pipeline, the workflow and the job queue.
+
+To install and run the tests:
+
+```bash
+npm install
+npm test
+```
+
+The tests need PostgreSQL 16. They start a throwaway server from local PostgreSQL binaries, or use `TEST_DATABASE_URL` if you set it. With Docker, start the development database and point the tests at it:
+
+```bash
+docker compose up -d
+```
+
+```bash
+TEST_DATABASE_URL=postgres://vision:vision@localhost:5432/vision npm test
+```
