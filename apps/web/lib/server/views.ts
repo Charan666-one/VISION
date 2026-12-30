@@ -3,10 +3,11 @@ import { costSummary, getWorkflow, listActive, listRelations, type StoredEntity,
 import { splitQuestion } from "@vision/genesis";
 import { BUILT_ENGINES } from "@vision/worker";
 import { db } from "./db";
-import type { Check, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, WorkflowView } from "../view";
+import { availableHours, pert } from "@vision/engine-kit";
+import type { Check, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
 
 /** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
-const RESEARCH_TYPES = ["Concept", "Prerequisite", "GlossaryTerm", "Source", "SourceExcerpt", "ResearchCoverage", "ExistingSolution", "Approach", "Limitation", "Dataset"];
+const RESEARCH_TYPES = ["FeasibilityFinding", "FeasibilityVerdict", "DifferentiationPoint", "Risk", "Estimate", "Concept", "Prerequisite", "GlossaryTerm", "Source", "SourceExcerpt", "ResearchCoverage", "ExistingSolution", "Approach", "Limitation", "Dataset"];
 
 /** How far through the four checkpoints each workflow state is (D14). */
 const PHASE: Record<string, number> = {
@@ -176,6 +177,7 @@ export async function projectView(projectId: string): Promise<ProjectView | null
     steps: await understandingSteps(projectId, active),
     cost: { usd: cost.reduce((s, c) => s + c.cost_usd, 0), calls: cost.reduce((s, c) => s + c.calls, 0) },
     research: await researchView(projectId, active, liveRels, openAbout),
+    validation: await validationView(projectId, active, liveRels),
     waitingFor: await waitingFor(projectId, w?.state ?? null),
   };
 }
@@ -188,6 +190,66 @@ async function waitingFor(projectId: string, state: string | null): Promise<stri
     [projectId, state],
   );
   return rows.map((r) => r.engine as string).filter((e) => !(BUILT_ENGINES as readonly string[]).includes(e)).sort();
+}
+
+async function stageRuns(projectId: string, stage: string): Promise<EngineRun[]> {
+  const q = db();
+  const { rows: jobs } = await q.query(
+    `SELECT DISTINCT ON (engine, task) id, engine, task, status, error FROM jobs WHERE project_id = $1 AND stage = $2 ORDER BY engine, task, created_at DESC`,
+    [projectId, stage],
+  );
+  const runs: EngineRun[] = [];
+  for (const j of jobs) {
+    const { rows: ev } = await q.query(
+      `SELECT data FROM workflow_events WHERE project_id = $1 AND type = 'task_progress' AND data->>'job' = $2 ORDER BY id`,
+      [projectId, j.id],
+    );
+    runs.push({ engine: j.engine, task: j.task, status: j.status, error: j.error, steps: ev.map((e) => ({ done: Number(e.data.done), total: Number(e.data.total), label: String(e.data.label) })) });
+  }
+  return runs;
+}
+
+const STEP_ORDER = ["check_claims", "link_resources", "validation_pass_1", "validate", "verdict_and_narratives"];
+
+async function validationView(projectId: string, active: StoredEntity[], rels: StoredRelation[]): Promise<ValidationView> {
+  const of = (t: string) => active.filter((e) => e.type === t).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  const byKey = new Map(active.map((e) => [e.key, e]));
+  const p = (e: StoredEntity) => e.payload as Record<string, unknown>;
+  const excerpt = (key: string): ExcerptView | null => {
+    const x = byKey.get(key);
+    if (!x) return null;
+    const src = byKey.get(String(p(x).source));
+    return { key, quote: String(p(x).quote), location: (p(x).location as string | null) ?? null, sourceKey: String(p(x).source), sourceTitle: src ? String(p(src).title) : String(p(x).source), url: src ? String(p(src).url) : null };
+  };
+  const v = of("FeasibilityVerdict")[0];
+  const verdict = v ? (String(p(v).verdict) as NonNullable<ValidationView["verdict"]>["verdict"]) : null;
+  const ctx = of("ProjectContext")[0];
+  const est = of("Estimate").find((e) => p(e).quantity === "effort_hours" && byKey.get(String(p(e).subject))?.type === "ProjectContext");
+  const range = est ? (p(est).range as { low: number; likely: number; high: number }) : null;
+  const { rows: dec } = await db().query(
+    `SELECT decision, decided_at, differs_from_recommendation FROM checkpoint_decisions WHERE project_id = $1 AND checkpoint = 'CP2' ORDER BY decided_at DESC, id DESC LIMIT 1`,
+    [projectId],
+  );
+  const runs = (await stageRuns(projectId, "Validate")).sort((a, b) => STEP_ORDER.indexOf(a.task) - STEP_ORDER.indexOf(b.task));
+  return {
+    runs,
+    verdict: v && verdict ? { key: v.key, verdict, reasoning: String(p(v).reasoning), requiredChanges: (p(v).required_changes as string[]) ?? [], confidence: v.confidence.level, basis: v.provenance.basis_note } : null,
+    recommendation: verdict === "proceed" ? "proceed" : verdict === "proceed_with_changes" ? "accept_changes" : verdict === "reconsider" ? "reshape" : null,
+    findings: of("FeasibilityFinding").map((e) => ({ key: e.key, dimension: String(p(e).dimension), finding: String(p(e).finding), effect: String(p(e).effect), confidence: e.confidence.level, excerpts: e.provenance.excerpt_refs.map(excerpt).filter((x): x is ExcerptView => x !== null) })),
+    risks: of("Risk")
+      .map((e) => ({ key: e.key, statement: String(p(e).statement), category: String(p(e).category), likelihood: (p(e).likelihood as number | null) ?? null, impact: (p(e).impact as number | null) ?? null, score: (p(e).score as number | null) ?? null, mitigation: (p(e).mitigation as string | null) ?? null, contingency: (p(e).contingency as string | null) ?? null, affects: rels.filter((r) => r.link_type === "affects" && r.from_key === e.key).map((r) => r.to_key) }))
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
+    differentiation: of("DifferentiationPoint").map((e) => ({ key: e.key, statement: String(p(e).statement), strength: String(p(e).strength), comparedTo: ((p(e).compared_to as string[]) ?? []).map((k) => ({ key: k, name: String(byKey.get(k)?.payload.name ?? k) })) })),
+    effort: est && range ? { key: est.key, ...range, expected: pert(range), notes: (p(est).notes as string | null) ?? null, confidence: est.confidence.level, assumptions: est.provenance.assumption_refs.map((k) => ({ key: k, statement: String(byKey.get(k)?.payload.statement ?? k) })) } : null,
+    available: ctx ? availableHours(ctx.payload as never) : null,
+    assumptions: of("Assumption").map((e) => ({ key: e.key, statement: String(p(e).statement), status: String(p(e).status), note: (p(e).validation_note as string | null) ?? null, impact: String(p(e).impact_if_wrong) })),
+    questions: active
+      .filter((e) => e.type === "OpenQuestion" && p(e).target_checkpoint === 2)
+      .map((e) => ({ key: e.key, question: String(p(e).question), raisedBy: String(p(e).raised_by ?? e.creator), about: (p(e).about as string[]) ?? [], state: String(p(e).state) })),
+    highOverlap: of("ExistingSolution").filter((e) => p(e).overlap === "high").map((e) => ({ key: e.key, name: String(p(e).name) })),
+    coverageGaps: of("ResearchCoverage").filter((e) => p(e).status !== "complete").map((e) => ({ category: String(p(e).category), status: String(p(e).status), note: (p(e).failure_note as string | null) ?? null })),
+    decided: dec[0] ? { decision: dec[0].decision, at: new Date(dec[0].decided_at).toISOString(), differs: dec[0].differs_from_recommendation === true } : null,
+  };
 }
 
 async function researchView(projectId: string, active: StoredEntity[], rels: StoredRelation[], openAbout: Map<string, string[]>): Promise<ResearchView> {
@@ -204,18 +266,7 @@ async function researchView(projectId: string, active: StoredEntity[], rels: Sto
   const cites = (e: StoredEntity) => e.provenance.excerpt_refs.map(excerpt).filter((x): x is ExcerptView => x !== null);
   const needs = (key: string) => rels.filter((r) => r.link_type === "requires_knowledge" && r.to_key === key).map((r) => r.from_key);
 
-  const { rows: jobs } = await q.query(
-    `SELECT DISTINCT ON (engine) id, engine, status, error FROM jobs WHERE project_id = $1 AND stage = 'Research' ORDER BY engine, created_at DESC`,
-    [projectId],
-  );
-  const runs: EngineRun[] = [];
-  for (const j of jobs) {
-    const { rows: ev } = await q.query(
-      `SELECT data FROM workflow_events WHERE project_id = $1 AND type = 'task_progress' AND data->>'job' = $2 ORDER BY id`,
-      [projectId, j.id],
-    );
-    runs.push({ engine: j.engine, status: j.status, error: j.error, steps: ev.map((e) => ({ done: Number(e.data.done), total: Number(e.data.total), label: String(e.data.label) })) });
-  }
+  const runs = await stageRuns(projectId, "Research");
   const { rows: log } = await q.query(
     `SELECT adapter, kind, query, url, outcome, note FROM research_log WHERE project_id = $1 AND job_id = (SELECT id FROM jobs WHERE project_id = $1 AND engine = 'ORACLE' ORDER BY created_at DESC LIMIT 1) ORDER BY id`,
     [projectId],

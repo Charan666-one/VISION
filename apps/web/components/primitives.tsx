@@ -102,7 +102,7 @@ export function StatusLabel({ tone, children }: { tone: "cyan" | "muted" | "warn
 export const btnPrimary =
   "inline-flex h-9 items-center justify-center rounded-[6px] bg-cyan px-4 text-[14px] font-medium text-canvas transition-[filter] duration-[80ms] hover:brightness-110 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-ink-3 disabled:hover:brightness-100";
 export const btnSecondary =
-  "inline-flex h-9 items-center justify-center rounded-[6px] border border-line-strong px-4 text-[14px] text-ink transition-colors duration-[80ms] hover:border-ink-3 hover:bg-elevated disabled:cursor-not-allowed disabled:text-ink-3";
+  "inline-flex h-9 items-center justify-center rounded-[6px] border border-line-strong px-4 text-[14px] text-ink transition-colors duration-[80ms] hover:border-ink-3 hover:bg-elevated disabled:cursor-not-allowed disabled:border-dashed disabled:border-line disabled:text-ink-3 disabled:hover:bg-transparent";
 export const btnGhost =
   "inline-flex h-8 items-center justify-center rounded-[6px] px-2.5 text-[13px] text-ink-2 transition-colors duration-[80ms] hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3";
 

@@ -15,7 +15,7 @@ export function AppShell({
   decision,
 }: {
   children: React.ReactNode;
-  project?: { id: string; name: string; stage: { done: number; waiting: boolean }; current: "overview" | "understanding" | "research"; cp1Waiting: boolean };
+  project?: { id: string; name: string; stage: { done: number; waiting: boolean }; current: "overview" | "understanding" | "research"; cp1Waiting: boolean; cp2Waiting?: boolean };
   sectionNav?: React.ReactNode;
   decision?: React.ReactNode;
 }) {
@@ -23,7 +23,7 @@ export function AppShell({
     ? [
         { key: "overview", label: "Project Overview", href: `/projects/${project.id}?view=overview` },
         { key: "understanding", label: "Understanding", href: project.cp1Waiting ? `/projects/${project.id}` : `/projects/${project.id}?view=understanding` },
-        { key: "research", label: "Research", href: project.stage.done >= 1 ? `/projects/${project.id}?view=research` : undefined },
+        { key: "research", label: "Research & feasibility", href: project.stage.done >= 1 ? `/projects/${project.id}?view=${project.cp2Waiting ? "feasibility" : "research"}` : undefined },
         { key: "architecture", label: "Architecture" },
         { key: "analysis", label: "Analysis" },
         { key: "evolution", label: "Evolution" },

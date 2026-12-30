@@ -7,17 +7,20 @@ const SECTION_TITLE: Record<number, string> = {
   1: "Project overview", 2: "Problem statement", 3: "Objectives and expected outcomes",
   4: "Target users", 5: "Functional requirements", 6: "Non-functional requirements",
   7: "Technical domain explanation", 8: "Knowledge prerequisites", 9: "Existing solution research",
+  10: "Differentiation analysis", 11: "Assumptions and constraints", 12: "Technical feasibility assessment",
 };
 const PART: { label: string; sections: number[]; pending: string }[] = [
   { label: "Part I, Understanding", sections: [1, 2, 3, 4, 5, 6], pending: "GENESIS is writing sections 1 to 6." },
-  { label: "Part II, Research", sections: [7, 8, 9], pending: "COGNITO and ORACLE write sections 7 to 9 during Research." },
+  { label: "Part II, Research & Validation", sections: [7, 8, 9, 10, 11, 12], pending: "COGNITO and ORACLE write sections 7 to 9 during Research; VERITAS writes 10 to 12 during Validate." },
 ];
 const ENGINE_NAME: Record<string, string> = { VERITAS: "VERITAS", QUANTUM: "QUANTUM", NEXUS: "NEXUS", ATLAS: "ATLAS", HOLO: "HOLO", EVOLVE: "EVOLVE" };
 
 /** Engines that run in each stage after Checkpoint 1, and whether they are built yet. */
-const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT")[]; text: string }> = {
+const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT")[]; text: string }> = {
   Research: { engines: ["OR", "CG"], text: "ORACLE researches existing work while COGNITO maps the knowledge you need." },
-  Validate: { engines: ["VR", "QT"], text: "VERITAS validates assumptions, feasibility and differentiation; QUANTUM scores the risks." },
+  Validate: { engines: ["VR", "QT"], text: "VERITAS validates assumptions, feasibility and differentiation; QUANTUM estimates the effort and scores the risks." },
+  CP2: { engines: ["VR", "QT"], text: "Checkpoint 2 is waiting for you: read the verdict and decide whether to proceed." },
+  Architect: { engines: ["AT"], text: "ATLAS designs the architecture: components, interfaces, data and technology decisions." },
 };
 
 /**
@@ -84,10 +87,17 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         {next && <p className="mt-3 max-w-[640px] text-[14px] leading-[22px] text-ink-2">{next.text}</p>}
         {notBuilt && (
           <p className="mt-2 max-w-[640px] text-[14px] leading-[22px] text-ink-3">
-            This version of VISION has GENESIS, COGNITO and ORACLE. The project waits here for {missing.length ? missing.join(" and ") : "the missing engines"}, with its jobs queued, until they are added. Nothing is simulated.
+            This version of VISION has GENESIS, COGNITO, ORACLE, VERITAS and QUANTUM. The project waits here for {missing.length ? missing.join(" and ") : "the missing engines"}, with its jobs queued, until they are added. Nothing is simulated.
           </p>
         )}
         {stopped && !notBuilt && <StageProblem projectId={view.id} status={w.status} reason={w.reason} />}
+        {(view.validation.verdict || w.state === "Validate") && (
+          <p className="mt-4">
+            <a href={`/projects/${view.id}?view=feasibility`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
+              {w.state === "CP2" && w.status === "waiting" ? "Open Checkpoint 2 →" : w.state === "Validate" ? "See validation progress →" : "Read the feasibility verdict →"}
+            </a>
+          </p>
+        )}
         <p className="mt-4 font-mono text-[12px] text-ink-3 tabular">
           Model use so far: {view.cost.calls} calls · ${view.cost.usd.toFixed(4)}
         </p>

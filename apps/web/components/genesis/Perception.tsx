@@ -832,7 +832,7 @@ function DecisionDialog({ kind, projectId, shown, counts, openQuestions, onClose
                 </li>
               )}
             </ul>
-            <p className="mt-4 text-[13px] text-ink-3">Next, GENESIS applies your answers and writes sections 1 to 6. Research comes next; ORACLE and COGNITO are not built yet, so the project will wait there.</p>
+            <p className="mt-4 text-[13px] text-ink-3">Next, GENESIS applies your answers and writes sections 1 to 6. Then Research and validation run: ORACLE searches existing work, COGNITO maps the knowledge you need, VERITAS and QUANTUM judge feasibility, and you decide at Checkpoint 2.</p>
           </>
         ) : (
           <>

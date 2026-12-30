@@ -193,3 +193,20 @@ export async function decideCp1Action(projectId: string, decision: "confirm" | "
     return failure(err);
   }
 }
+
+/**
+ * Checkpoint 2 (Workflow Spec 5.1): Proceed → Architect, Reshape → Clarify. "Accept changes"
+ * (ScopeChange) and "Stop" (feasibility report) are not offered until their stages are built.
+ */
+export async function decideCp2Action(projectId: string, decision: "proceed" | "reshape", shown: string[], recommendation: string | null): Promise<ActionResult> {
+  try {
+    const user = await own(projectId);
+    await decide(db(), projectId, "CP2", { decision, actor: user.actor, shown, recommendation });
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/projects");
+    return { ok: true };
+  } catch (err) {
+    return failure(err);
+  }
+}
+

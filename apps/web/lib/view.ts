@@ -87,6 +87,7 @@ export interface ExcerptView {
 
 export interface EngineRun {
   engine: string;
+  task: string;
   status: string;
   error: string | null;
   /** Real progress events, in order (Workflow Spec 4). */
@@ -108,6 +109,23 @@ export interface ResearchView {
   searches: { adapter: string; query: string | null; outcome: string; note: string | null }[];
 }
 
+export interface ValidationView {
+  runs: EngineRun[];
+  verdict: { key: string; verdict: "proceed" | "proceed_with_changes" | "reconsider"; reasoning: string; requiredChanges: string[]; confidence: string; basis: string | null } | null;
+  /** The decision VISION pre-selects from the verdict (Workflow Spec 5.2). */
+  recommendation: "proceed" | "accept_changes" | "reshape" | null;
+  findings: { key: string; dimension: string; finding: string; effect: string; confidence: string; excerpts: ExcerptView[] }[];
+  risks: { key: string; statement: string; category: string; likelihood: number | null; impact: number | null; score: number | null; mitigation: string | null; contingency: string | null; affects: string[] }[];
+  differentiation: { key: string; statement: string; strength: string; comparedTo: { key: string; name: string }[] }[];
+  effort: { key: string; low: number; likely: number; high: number; expected: number; notes: string | null; confidence: string; assumptions: { key: string; statement: string }[] } | null;
+  available: { low: number; likely: number; high: number; weeks: number } | null;
+  assumptions: { key: string; statement: string; status: string; note: string | null; impact: string }[];
+  questions: { key: string; question: string; raisedBy: string; about: string[]; state: string }[];
+  highOverlap: { key: string; name: string }[];
+  coverageGaps: { category: string; status: string; note: string | null }[];
+  decided: { decision: string; at: string; differs: boolean } | null;
+}
+
 export interface ProjectView {
   id: string;
   title: string;
@@ -121,6 +139,7 @@ export interface ProjectView {
   steps: UnderstandingStep[];
   cost: { usd: number; calls: number };
   research: ResearchView;
+  validation: ValidationView;
   /** Engines the current stage is waiting for that this version does not have yet. */
   waitingFor: string[];
 }

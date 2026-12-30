@@ -17,6 +17,7 @@ import { fakeModel } from "../../../packages/genesis/test/script";
 import { COGNITO_SCRIPT } from "../../../packages/cognito/test/script";
 import { ORACLE_SCRIPT } from "../../../packages/oracle/test/script";
 import { fakeWeb } from "../../../packages/research/test/fixtures";
+import { VALIDATE_SCRIPT } from "../../../packages/veritas/test/script";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
@@ -47,7 +48,7 @@ async function startPostgres(): Promise<string> {
 
 /** The scripted model (all three built engines), slowed down so the live steps can be seen. */
 function slowScripted(ms: number): Transport {
-  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT });
+  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT });
   return async (url, init) => {
     await new Promise((r) => setTimeout(r, ms));
     return transport(url, init);
@@ -198,14 +199,19 @@ async function main() {
   await shot("07-overview");
   step("approved; overview shows sections 1–6");
 
-  // Research runs (COGNITO and ORACLE, against the scripted web), then the project waits at Validate
-  await page.waitForFunction(() => document.body.innerText.includes("§9"), null, { timeout: 120000 });
-  await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
-  await page.getByText(/waits here for QUANTUM and VERITAS|waits here for VERITAS/).waitFor();
-  await shot("07b-overview-after-research");
-  step("Research done; sections 7–9 shown; Validate waits for VERITAS");
+  // Research and Validate run (scripted model and web); Checkpoint 2 opens on its own
+  await page.getByText("Checkpoint 2 · waiting for you").waitFor({ timeout: 240000 });
+  await page.getByText("Proceed with changes", { exact: true }).waitFor();
+  await page.getByText("Learn the scheduling basics before building.").waitFor();
+  await page.getByText("4 × 4 = 16").waitFor();
+  const bar = page.getByRole("region", { name: "Checkpoint 2 decision" });
+  if (!(await bar.getByRole("button", { name: "Accept changes" }).isDisabled())) throw new Error("Accept changes should be disabled in this version");
+  if (!(await bar.getByRole("button", { name: "Stop here" }).isDisabled())) throw new Error("Stop should be disabled in this version");
+  await page.locator("#findings").getByText(/Not assessed/).waitFor();
+  await shot("07a-checkpoint2");
+  step("Checkpoint 2 shows the verdict (blocker rules out proceed), findings, risk scores and required changes");
 
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Research", exact: true }).click();
+  await page.getByRole("navigation", { name: "Research and feasibility" }).getByRole("link", { name: "Research evidence" }).click();
   await page.getByRole("heading", { name: "Research", level: 1 }).waitFor();
   await page.getByText("Research complete").waitFor();
   await page.getByRole("heading", { name: "Existing solutions" }).waitFor();
@@ -216,11 +222,26 @@ async function main() {
   await page.locator("#solutions blockquote").first().waitFor();
   await page.getByRole("link", { name: "other/flashdeck" }).first().waitFor();
   await shot("07c-research");
-  step("Research area shows concepts, prerequisites, coverage gaps, cited solutions and sources");
+  step("Research evidence shows concepts, prerequisites, coverage gaps, cited solutions and sources");
+
+  // Decide Checkpoint 2: proceed (differs from the recommendation, which is recorded)
+  await page.getByRole("navigation", { name: "Research and feasibility" }).getByRole("link", { name: /Feasibility/ }).click();
+  await bar.getByRole("button", { name: "Proceed to architecture" }).click();
+  const dialog2 = page.getByRole("dialog");
+  await dialog2.getByText(/differs from VISION's recommendation/).waitFor();
+  await shot("07d-cp2-dialog");
+  await dialog2.getByRole("button", { name: "Proceed to architecture" }).click();
+  await page.getByText("You decided: Proceeded to architecture").waitFor({ timeout: 30000 });
+  await page.goto(`${page.url().split("?")[0]}?view=overview`);
+  await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
+  await page.getByText(/waits here for ATLAS/).waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes("§12"), null, { timeout: 10000 });
+  await shot("07e-overview-after-cp2");
+  step("proceeded; overview shows sections 1–12 and Architect waiting for ATLAS");
 
   // The decision and the baseline are in the database
-  const { rows: decisions } = await db.query(`SELECT checkpoint, decision FROM checkpoint_decisions`);
-  if (decisions.length !== 1 || decisions[0].decision !== "confirm") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
+  const { rows: decisions } = await db.query(`SELECT checkpoint, decision FROM checkpoint_decisions ORDER BY decided_at`);
+  if (decisions.map((d) => `${d.checkpoint}:${d.decision}`).join(",") !== "CP1:confirm,CP2:proceed") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
   const { rows: obj } = await db.query(`SELECT status, payload->>'statement' AS s FROM entities WHERE key = 'OBJ-001'`);
   if (obj[0].status !== "confirmed" || !String(obj[0].s).includes("keep to")) throw new Error("OBJ-001 edit not stored");
 
