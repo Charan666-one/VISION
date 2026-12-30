@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.20 · 2026-12-30 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.21 · 2026-12-30 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -906,3 +906,40 @@ The specifications leave these details open. The code settles them as follows, a
     - each took about 6½ minutes and cost about $0.02 on Groq's free plan; ORACLE made 8 to 10 model calls and COGNITO 2 to 3.
     - The first run showed three faults: duplicate quotes, queries that missed the established term (spaced repetition), and a health-care review listed as an existing solution. They were fixed with quote de-duplication and prompt versions `oracle.queries@2`, `oracle.solutions@2` and `cognito.concepts@2`. The second run found on-topic papers and repositories only.
     - Still open: a narrative can cite a valid key for the wrong item (§9 once cited APR-004 for an idea that APR-004 does not cover). Mentions are checked to exist, not to match. VERITAS's claim checks (Validate) are where this belongs.
+
+### D32 — Implementation details of VERITAS, QUANTUM and Checkpoint 2 *(recorded 2026-12-30, under D26)*
+
+1. **Validate runs as the workflow spec orders it:** VERITAS checks ORACLE's claims (in parallel with `COGNITO.link_resources`), then validation pass 1, then QUANTUM's estimate and risk scores, then VERITAS's verdict and sections 10 to 12. The stage exits through gates G9, G12, G13 and G19 into Checkpoint 2.
+2. **Claim checks:** every existing solution, approach and limitation ORACLE wrote is checked against the excerpts it cites, in batches of eight. An unsupported claim becomes an open question for Checkpoint 2 ("Unsupported claim: …"); a later run withdraws it if the claim now holds. The owner-engine repair round trip (Engine Contracts 6) is not built yet: these questions go to the user.
+3. **Validation pass 1 is two model calls** (assumptions and findings; then differentiation and risks), so that each fits the free plan's 8,000 tokens per minute. One call was about 9,800 tokens and could never run.
+   - A dimension the model leaves out is recorded by code as "Not assessed" with low confidence.
+   - Evidence is kept only for excerpt keys that exist.
+   - A differentiation point is dropped unless it compares against a real existing solution.
+   - A risk category outside the spec's list becomes "other".
+   - Key lists in the model's answer are generous on purpose; code keeps the known keys and trims each list to the stored cap. Strict caps cost a repair call each time the model cited one key too many (8 of 12 calls on the first live run).
+4. **The model proposes inputs; code computes results (QUANTUM):**
+   - The three effort points are sorted.
+   - Learning hours come from COGNITO's prerequisite estimates: an unknown or missing skill counts in full, a partial one counts half.
+   - The expected value is PERT, (low + 4 × likely + high) / 6.
+   - Available hours are the stated hours per week × team size × weeks to the deadline. They are unknown, and said to be, when there is no deadline or no hours.
+   - A risk's score is likelihood × impact, derived by CORE (G11: a score of 15 or more needs a mitigation).
+5. **Deterministic verdict rules:**
+   - The time finding is floored by code: a blocker when even the lowest effort exceeds the highest available hours; a concern when the expected effort exceeds the likely hours.
+   - With any blocker, "proceed" is not offered to the model (the response schema leaves it out) and is re-checked after the call.
+   - The verdict maps to VISION's recommendation at Checkpoint 2: proceed → Proceed; proceed with changes → Accept changes; reconsider → Reshape.
+6. **Checkpoint 2 in the web app:**
+   - The screen shows the verdict, required changes, effort against available hours, findings by dimension with their quotes, risks by score, differentiation, assumption statuses and the open questions.
+   - Proceed and Reshape work, each confirmed in a dialog. A choice that differs from the recommendation is said in the dialog and logged.
+   - Accept changes (ScopeChange, `GENESIS.apply_required_changes`) and Stop (the feasibility report) are shown disabled, with the reason, until those stages exist.
+   - After Proceed the project waits at Architect for ATLAS.
+7. **Not built yet:** learning-resource retrieval (`COGNITO.link_resources` records that none were retrieved); ScopeChange; the feasibility report; VERITAS Finalize (test strategy, ML evaluation); answering Checkpoint 2 questions in the web app.
+8. **Daily limits:** Groq's free plan also limits each model to **200,000 tokens per day** (besides 8,000 per minute and 100 requests per day). One project from idea to Checkpoint 2 used about 100,000 tokens, most of them on the larger model, so the free plan allows about two projects a day.
+   - On a daily limit the gateway now moves to the fallback model at once instead of waiting.
+   - When every model of the tier is out, the stage stops with a plain reason ("the model service's daily allowance is used up; it frees up in about N minutes") and the user retries. It is not re-queued automatically.
+   - This makes the Groq plan decision (open since D18) more pressing before any pilot.
+9. **Measured on a live run** (the revision-planner idea, deadline 2027-03-01, 6–10 hours a week, one person), from idea to Checkpoint 2:
+   - About 15 minutes and $0.04 in all, including a resume after pass 1 had failed for being too large.
+   - **Verdict "reconsider", high confidence.** QUANTUM's inputs gave 245–560 hours (expected 391), including 165–350 hours of learning. Available time was 52–87 hours over 8.7 weeks, so code marked time a blocker. The required changes were sensible: cut to a minimal version, extend the deadline, plan the learning first.
+   - Risks were scored 4 to 20, with the skill and schedule risks at 20.
+   - **The claim check caught four unsupported ORACLE claims**, including the wrong APR citation noted in D31.
+   - Two faults were fixed after the run: the reasoning named a response field ("time_finding effect = blocker"), fixed in `veritas.verdict@2`; and a risk cited a temporary label ("F4") from the prompt. A fresh run to confirm the fixes was stopped by the daily token limit and is still to do.

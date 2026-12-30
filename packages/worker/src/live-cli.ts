@@ -27,6 +27,9 @@ import { engineHandlers } from "./index";
 
 const args = process.argv.slice(2);
 const confirm = !args.includes("--no-confirm");
+const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? null;
+const deadline = flag("deadline");
+const hours = flag("hours")?.split("-").map(Number) ?? null;
 const idea = args.filter((a) => !a.startsWith("--")).join(" ");
 if (!idea) {
   console.error('usage: tsx packages/genesis/src/cli.ts "your idea" [--confirm]');
@@ -45,8 +48,8 @@ const r = await submitProposal(db, { projectId, writer: "user", producedBy: acto
   operations: [
     { op: "create", temp_ref: "new:1", type: "Idea", payload: { raw_text: idea, submitted_at: new Date().toISOString() }, provenance: user, confidence: sure },
     { op: "create", temp_ref: "new:2", type: "ProjectContext", provenance: user, confidence: sure, payload: {
-      name: null, one_line: null, purpose: "academic", deadline: null, team_size: 1, skill_level: "intermediate",
-      hours_per_week: null, monthly_budget: null, project_types: [], enabled_packs: [],
+      name: null, one_line: null, purpose: "academic", deadline, team_size: 1, skill_level: "intermediate",
+      hours_per_week: hours ? { low: hours[0], likely: (hours[0]! + hours[1]!) / 2, high: hours[1], unit: "hours/week" } : null, monthly_budget: null, project_types: [], enabled_packs: [],
     } },
   ],
 });
@@ -90,6 +93,13 @@ if (confirm && (await getWorkflow(db, projectId))?.state === "CP1") {
   for (const c of active.filter((e) => e.type === "ResearchCoverage")) console.log(`  [${c.key}] ${c.payload.category}: ${c.payload.status}, ${c.payload.result_count} kept · ${(c.payload.queries as string[]).join(" / ")}${c.payload.failure_note ? ` · ${c.payload.failure_note}` : ""}`);
   for (const s of active.filter((e) => e.type === "Source")) console.log(`  [${s.key}] ${s.payload.source_type} tier ${s.payload.credibility_tier}: ${s.payload.title} <${s.payload.url}>`);
   for (const x of active.filter((e) => e.type === "SourceExcerpt")) console.log(`  [${x.key}] (${x.payload.source}) "${String(x.payload.quote).slice(0, 200)}"`);
+  console.log("\n== Validation");
+  print(active.filter((e) => ["FeasibilityFinding", "DifferentiationPoint", "Estimate"].includes(e.type)));
+  for (const k of active.filter((e) => e.type === "Risk")) console.log(`  [${k.key}] Risk ${k.payload.category} ${k.payload.likelihood}×${k.payload.impact}=${k.payload.score}: ${String(k.payload.statement).slice(0, 140)}`);
+  for (const a of active.filter((e) => e.type === "Assumption")) console.log(`  [${a.key}] ${a.payload.status}: ${String(a.payload.statement).slice(0, 100)}${a.payload.validation_note ? ` · ${String(a.payload.validation_note).slice(0, 140)}` : ""}`);
+  for (const e of active.filter((e) => e.type === "Estimate")) console.log(`  [${e.key}] ${JSON.stringify(e.payload.range)} · ${e.payload.notes}`);
+  for (const v of active.filter((e) => e.type === "FeasibilityVerdict")) console.log(`\n  VERDICT [${v.key}] ${v.payload.verdict} (${v.confidence.level})\n  ${v.payload.reasoning}\n  required: ${(v.payload.required_changes as string[]).join(" | ")}\n  basis: ${v.provenance.basis_note}`);
+  for (const q of active.filter((e) => e.type === "OpenQuestion" && e.payload.target_checkpoint === 2)) console.log(`  [${q.key}] CP2 question (${q.payload.raised_by}): ${String(q.payload.question).slice(0, 220)}`);
   const { rows: log } = await db.query(`SELECT adapter, kind, query, url, outcome, note FROM research_log WHERE project_id = $1 ORDER BY id`, [projectId]);
   console.log("\n== Research log");
   for (const l of log) console.log(`  ${l.adapter} ${l.kind} ${l.outcome}${l.query ? ` "${l.query}"` : ""}${l.url ? ` ${l.url}` : ""}${l.note ? ` · ${String(l.note).slice(0, 140)}` : ""}`);

@@ -24,6 +24,8 @@ export async function guarded(body: () => Promise<TaskOutcome>): Promise<TaskOut
     if (err instanceof GatewayError) {
       if (err.kind === "budget_exceeded") return { status: "paused_budget", message: err.message };
       if (err.kind === "too_large" || err.kind === "rejected") return fail(err.message, false);
+      // Re-queueing at once would hit the same daily limit: stop the stage; the user retries later (D32).
+      if (err.kind === "daily_limit") return fail(`The model service's daily allowance is used up. ${err.message}. Retry this stage then.`, false);
       return fail(err.message, true);
     }
     throw err;

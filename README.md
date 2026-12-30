@@ -9,7 +9,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 
 ## Status
 
-**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO and ORACLE are built. The web app runs from a new idea through Checkpoint 1 and Research. The other engines are not built yet; a project waits at Validate until VERITAS and QUANTUM exist.
+**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO, ORACLE, VERITAS and QUANTUM are built. The web app runs from a new idea through Checkpoint 1, Research, Validate and the Checkpoint 2 feasibility decision. The other engines are not built yet; after Proceed a project waits at Architect until ATLAS exists.
 
 ## Documents
 
@@ -42,6 +42,8 @@ VISION CORE is being built in TypeScript (D20, D26):
 - [`packages/research`](packages/research): the Research Gateway (GitHub, OpenAlex, Semantic Scholar, arXiv, citation resolution through Crossref, de-duplication, injection pre-screen, quote checks);
 - [`packages/cognito`](packages/cognito): COGNITO, the concepts, glossary and prerequisites (sections 7 and 8);
 - [`packages/oracle`](packages/oracle): ORACLE, existing solutions, approaches and limitations from retrieved sources only (section 9);
+- [`packages/veritas`](packages/veritas): VERITAS, claim checks, assumption statuses, feasibility findings, differentiation, risks, the verdict (sections 10 to 12);
+- [`packages/quantum`](packages/quantum): QUANTUM, the effort range against available hours and the risk scores (the model gives inputs, code computes);
 - [`packages/worker`](packages/worker): the engine worker process that runs queued engine tasks;
 - [`apps/web`](apps/web): the web app (Next.js): My Projects, the idea input, live understanding, Checkpoint 1 and the project overview.
 
@@ -62,7 +64,7 @@ docker compose up -d
 TEST_DATABASE_URL=postgres://vision:vision@localhost:5432/vision npm test
 ```
 
-To run a real idea through every built engine with the model and the real research sources. It lets VISION assume every answer, confirms Checkpoint 1, runs Research, and prints what each engine produced, the research log and the cost. `--no-confirm` stops at Checkpoint 1:
+To run a real idea through every built engine with the model and the real research sources. It lets VISION assume every answer, confirms Checkpoint 1, runs Research and Validate up to Checkpoint 2, and prints what each engine produced, the research log, the verdict and the cost. `--deadline=2027-03-01 --hours=6-10` sets the deadline and weekly hours per person for the time check; `--no-confirm` stops at Checkpoint 1:
 
 ```bash
 DATABASE_URL=postgres://vision:vision@localhost:5432/vision GROQ_API_KEY=your-key npx tsx packages/worker/src/live-cli.ts "your idea"

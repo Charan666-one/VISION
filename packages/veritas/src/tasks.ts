@@ -23,7 +23,7 @@ import {
 import type { ModelGateway } from "@vision/gateway";
 import type { EntityTypeName } from "@vision/model";
 import { PROMPTS, SYSTEM, VERITAS_VERSION } from "./prompts";
-import { CheckOut, NarrativesOut, Pass1Out, verdictOut } from "./schemas";
+import { CheckOut, NarrativesOut, Pass1AOut, Pass1BOut, verdictOut } from "./schemas";
 
 /**
  * VERITAS in Validate (Engine Contracts 6): checks that ORACLE's claims are supported by the
@@ -71,7 +71,7 @@ function claimText(e: StoredEntity): string {
 function evidenceBlock(slice: Slice): string {
   const lines = slice.ofType("SourceExcerpt").map((x) => {
     const src = slice.byKey.get(String(p(x).source));
-    return `[${x.key}] from ${p(x).source}${src ? ` "${String(p(src).title).slice(0, 80)}" (${String(p(src).source_type).replace(/_/g, " ")})` : ""}: "${String(p(x).quote).slice(0, 240)}"`;
+    return `[${x.key}] ${p(x).source}${src ? ` "${String(p(src).title).slice(0, 60)}" (${String(p(src).source_type).replace(/_/g, " ")})` : ""}: "${String(p(x).quote).slice(0, 160)}"`;
   });
   return lines.length ? lines.join("\n") : "No source excerpts were retrieved.";
 }
@@ -94,7 +94,7 @@ function modelBrief(slice: Slice): string {
   return [
     projectContextBlock(ctxOf(slice)),
     teamBlock(slice),
-    `Confirmed problem, objectives, features, requirements and constraints:\n${serializeBrief([...slice.ofType("Problem"), ...slice.ofType("Objective"), ...slice.ofType("Feature"), ...frs, ...slice.ofType("NonFunctionalRequirement"), ...slice.ofType("Constraint")], [], 200)}`,
+    `Confirmed problem, objectives, features, requirements and constraints:\n${serializeBrief([...slice.ofType("Problem"), ...slice.ofType("Objective"), ...slice.ofType("Feature"), ...frs, ...slice.ofType("NonFunctionalRequirement"), ...slice.ofType("Constraint")], [], 150)}`,
     `Assumptions:\n${slice.ofType("Assumption").map((a) => `[${a.key}] ${p(a).statement} (impact if wrong: ${p(a).impact_if_wrong}; status: ${p(a).status})`).join("\n") || "none"}`,
     `Prerequisites (COGNITO):\n${prq.join("\n") || "none recorded"}`,
   ].join("\n\n");
@@ -104,7 +104,7 @@ function researchBrief(slice: Slice): string {
   const unsupported = unsupportedQuestions(slice).map((q) => `- ${String(p(q).question).slice(UNSUPPORTED.length).trim()}`);
   return [
     `Research coverage:\n${coverageBlock(slice)}`,
-    `Existing solutions (ORACLE):\n${slice.ofType("ExistingSolution").map((e) => `[${e.key}] ${p(e).name} (overlap: ${p(e).overlap}): ${String(p(e).description).slice(0, 220)}`).join("\n") || "none found"}`,
+    `Existing solutions (ORACLE):\n${slice.ofType("ExistingSolution").map((e) => `[${e.key}] ${p(e).name} (overlap: ${p(e).overlap}): ${String(p(e).description).slice(0, 150)}`).join("\n") || "none found"}`,
     `Approaches and limitations (ORACLE):\n${serializeBrief([...slice.ofType("Approach"), ...slice.ofType("Limitation")], [], 200) || "none found"}`,
     unsupported.length ? `Claims found NOT supported by their excerpts (do not rely on them):\n${unsupported.join("\n")}` : "",
     `Evidence (verbatim excerpts):\n${evidenceBlock(slice)}`,
@@ -140,7 +140,7 @@ async function checkClaims(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
       const quotes = e.provenance.excerpt_refs.map((k) => slice.byKey.get(k)).filter(Boolean).map((x) => `   [${x!.key}] "${String(p(x!).quote).slice(0, 300)}"`);
       return `C${j + 1}. ${claimText(e).slice(0, 500)}\n   cites:\n${quotes.join("\n") || "   (nothing)"}`;
     }).join("\n\n");
-    const r = await call(env, ctx, "F", "veritas_check_claims", CheckOut, `Claims to check:\n\n${text}\n\n${PROMPTS.checkClaims.task}`, 1200, PROMPTS.checkClaims.version);
+    const r = await call(env, ctx, "F", "veritas_check_claims", CheckOut, `Claims to check:\n\n${text}\n\n${PROMPTS.checkClaims.task}`, 1700, PROMPTS.checkClaims.version);
     modelId = r.calls.at(-1)?.modelId ?? modelId;
     batch.forEach((e, j) => {
       const v = r.data.claims.find((c) => c.id.trim().toUpperCase() === `C${j + 1}`);
@@ -173,10 +173,16 @@ async function pass1(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
     if (!r.ok) return fail(describeRejection(r.result), false);
     slice = await buildSlice(ctx.db, ctx.job.project_id, READS);
   }
-  const r = await call(env, ctx, "R", "veritas_pass1", Pass1Out, `${modelBrief(slice)}\n\n${researchBrief(slice)}\n\n${PROMPTS.pass1.task}`, 5000, PROMPTS.pass1.version);
-  const d = r.data;
+  // Two calls, so each fits a free-plan rate window (D32): assumptions and findings, then differentiation and risks.
+  const brief = `${modelBrief(slice)}\n\n${researchBrief(slice)}`;
+  const ra = await call(env, ctx, "R", "veritas_pass1a", Pass1AOut, `${brief}\n\n${PROMPTS.pass1a.task}`, 2800, PROMPTS.pass1a.version);
+  await ctx.progress(1, 2, `${ra.data.assumptions.length} assumptions judged · ${ra.data.findings.length} findings`);
+  const shownFindings = ra.data.findings.map((f) => `- ${f.dimension} · ${f.effect}: ${f.finding.slice(0, 160)}`).join("\n");
+  const rb = await call(env, ctx, "R", "veritas_pass1b", Pass1BOut, `${brief}\n\nFeasibility findings from part 1 (refer to them by dimension, not by number):\n${shownFindings}\n\n${PROMPTS.pass1b.task}`, 2400, PROMPTS.pass1b.version);
+  const d = { ...ra.data, ...rb.data };
+  const r = rb;
   const excerpts = new Set(slice.ofType("SourceExcerpt").map((x) => x.key));
-  const cite = (ids: readonly string[]) => [...new Set(ids.map((i) => normalizeKeys(i.trim())))].filter((k) => excerpts.has(k));
+  const cite = (ids: readonly string[]) => [...new Set(ids.map((i) => normalizeKeys(i.trim())))].filter((k) => excerpts.has(k)).slice(0, 5);
   const solutions = new Set(slice.ofType("ExistingSolution").map((e) => e.key));
   const refs = new RefMap(new Set(slice.entities.map((e) => e.key)));
   const ops: Op[] = [];
@@ -209,7 +215,7 @@ async function pass1(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
 
   let dropped = 0;
   for (const x of d.differentiation) {
-    const compared = [...new Set(x.compared_to.map((k) => normalizeKeys(k.trim())))].filter((k) => solutions.has(k));
+    const compared = [...new Set(x.compared_to.map((k) => normalizeKeys(k.trim())))].filter((k) => solutions.has(k)).slice(0, 10);
     if (!compared.length) {
       dropped++;
       continue; // every differentiation point names what it is compared with
@@ -222,17 +228,17 @@ async function pass1(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   for (const k of d.risks) {
     const ref = refs.add(null);
     ops.push({ op: "create", temp_ref: ref, type: "Risk",
-      payload: { statement: k.statement, category: k.category, likelihood: null, impact: null, score: null, mitigation: k.mitigation, contingency: k.contingency },
+      payload: { statement: k.statement, category: riskCategory(k.category), likelihood: null, impact: null, score: null, mitigation: k.mitigation, contingency: k.contingency },
       ...sure("Identified by VERITAS from the confirmed model and research; scored by QUANTUM.") });
     for (const a of k.affects) {
       const t = slice.byKey.get(normalizeKeys(a.trim()));
       if (t?.type === "Assumption") links.push({ op: "link", link_type: "affects", from: ref, to: t.key });
     }
   }
-  const sub = await submitInBatches(withProducedBy(ctx, PROMPTS.pass1.version, r.calls.at(-1)?.modelId), "VERITAS", [...ops, ...links]);
+  const sub = await submitInBatches(withProducedBy(ctx, `${PROMPTS.pass1a.version}+${PROMPTS.pass1b.version}`, r.calls.at(-1)?.modelId), "VERITAS", [...ops, ...links]);
   if (!sub.ok) return fail(describeRejection(sub.result), false);
   const c = (t: string) => ops.filter((o) => o.type === t).length;
-  await ctx.progress(1, 1, `${validated} assumptions checked · ${c("FeasibilityFinding")} findings · ${c("DifferentiationPoint")} differentiation points${dropped ? ` (${dropped} without a comparison left out)` : ""} · ${c("Risk")} risks`);
+  await ctx.progress(2, 2, `${validated} assumptions checked · ${c("FeasibilityFinding")} findings · ${c("DifferentiationPoint")} differentiation points${dropped ? ` (${dropped} without a comparison left out)` : ""} · ${c("Risk")} risks`);
   return ok;
 }
 
@@ -338,3 +344,11 @@ export function veritasHandlers(gw: ModelGateway, opts: { today?: () => Date } =
     "VERITAS.verdict_and_narratives": h(verdictAndNarratives),
   };
 }
+
+const RISK_CATEGORIES = ["technical", "schedule", "cost", "skill", "data", "legal_ethical", "dependency", "security", "other"] as const;
+/** The model names the category freely; anything outside the spec's list is recorded as "other". */
+export function riskCategory(c: string): (typeof RISK_CATEGORIES)[number] {
+  const k = c.trim().toLowerCase().replace(/[\s&/-]+/g, "_").replace(/^legal$|^ethical$|^legal_and_ethical$|^privacy$/, "legal_ethical").replace(/^time$/, "schedule");
+  return (RISK_CATEGORIES as readonly string[]).includes(k) ? (k as (typeof RISK_CATEGORIES)[number]) : "other";
+}
+

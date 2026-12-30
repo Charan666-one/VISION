@@ -12,7 +12,7 @@ import { projectAtResearch } from "../../genesis/test/flow";
 import { COGNITO_SCRIPT } from "../../cognito/test/script";
 import { ORACLE_SCRIPT } from "../../oracle/test/script";
 import { fakeWeb } from "../../research/test/fixtures";
-import { timeFloor, veritasHandlers, verdictOptions, UNSUPPORTED } from "../src";
+import { riskCategory, timeFloor, veritasHandlers, verdictOptions, UNSUPPORTED } from "../src";
 import { VALIDATE_SCRIPT } from "./script";
 
 let db: Db;
@@ -38,7 +38,7 @@ describe("Validate: VERITAS and QUANTUM", () => {
   it("runs the four steps, applies the rules in code and stops at Checkpoint 2", async () => {
     // 10 hours a week until 2027-03-01 (8 weeks): 80 hours available, likely 80.
     const { projectId, calls, of } = await runToCp2({ deadline: "2027-03-01", hours_per_week: { low: 10, likely: 10, high: 10, unit: "hours/week" } });
-    expect(calls.filter((c) => /^(veritas|quantum)_/.test(c))).toEqual(["veritas_check_claims", "veritas_pass1", "quantum_validate", "veritas_verdict", "veritas_narratives"]);
+    expect(calls.filter((c) => /^(veritas|quantum)_/.test(c))).toEqual(["veritas_check_claims", "veritas_pass1a", "veritas_pass1b", "quantum_validate", "veritas_verdict", "veritas_narratives"]);
     const w = (await getWorkflow(db, projectId))!;
     expect([w.state, w.status]).toEqual(["CP2", "waiting"]);
 
@@ -98,6 +98,11 @@ describe("Validate: VERITAS and QUANTUM", () => {
   });
 
   it("deterministic rules", () => {
+    expect(riskCategory("Legal & ethical")).toBe("legal_ethical");
+    expect(riskCategory("Privacy")).toBe("legal_ethical");
+    expect(riskCategory("time")).toBe("schedule");
+    expect(riskCategory("usability")).toBe("other");
+    expect(riskCategory("Technical")).toBe("technical");
     expect(verdictOptions(["supports", "concern"])).toEqual(["proceed", "proceed_with_changes", "reconsider"]);
     expect(verdictOptions(["supports", "blocker"])).toEqual(["proceed_with_changes", "reconsider"]);
     const cap = { low: 80, likely: 100, high: 120 };

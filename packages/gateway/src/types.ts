@@ -70,6 +70,8 @@ export type GatewayErrorKind =
   | "budget_exceeded"
   /** Every attempt on the primary and fallback model failed (timeouts, outages, rate limits). */
   | "unavailable"
+  /** Every model of the tier has used up its daily allowance on this account (D32). Retry later. */
+  | "daily_limit"
   /** The request can never fit this account's per-minute token limit. */
   | "too_large"
   /** The provider refused the request (bad schema or parameters): a defect, not retried. */

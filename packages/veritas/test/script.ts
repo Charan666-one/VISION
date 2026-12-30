@@ -8,9 +8,8 @@ export const VALIDATE_SCRIPT: Record<string, (body: string) => unknown> = {
     // The first claim is judged unsupported; the others supported.
     return { claims: ids.map((id, i) => ({ id, supported: i === 0 ? "no" : "yes", note: i === 0 ? "The quote is about something else." : "The quote states it." })) };
   },
-  veritas_pass1: (body) => {
+  veritas_pass1a: (body) => {
     const asm = keys(body, "ASM");
-    const exs = keys(body, "EXS");
     const exc = keys(body, "EXC");
     return {
       assumptions: [
@@ -24,6 +23,12 @@ export const VALIDATE_SCRIPT: Record<string, (body: string) => unknown> = {
         { dimension: "cost", finding: "Free hosting tiers are enough.", effect: "supports", excerpt_ids: [], confidence: "low" },
         // legal_ethical is left out: code records it as not assessed.
       ],
+    };
+  },
+  veritas_pass1b: (body) => {
+    const asm = keys(body, "ASM");
+    const exs = keys(body, "EXS");
+    return {
       differentiation: [
         { statement: "Plans around exam dates rather than open-ended decks.", compared_to: exs.slice(0, 1), strength: "moderate", excerpt_ids: [] },
         { statement: "Compared with nothing known.", compared_to: ["EXS-999"], strength: "strong", excerpt_ids: [] },

@@ -26,18 +26,23 @@ export const PROMPTS = {
 - "no": the excerpts do not support it (different topic, overstated, or the opposite).
 Judge only from the quotes given, not from what you know. note: one sentence saying what is or is not supported.`,
   },
-  pass1: {
-    version: "veritas.pass1@1",
-    task: `Task: validate this project before any architecture is designed.
+  pass1a: {
+    version: "veritas.pass1a@1",
+    task: `Task: validate this project before any architecture is designed (part 1 of 2).
 1. assumptions: for each listed assumption (by key), a status: "validated" if the evidence or the user's confirmed inputs support it, "invalidated" if they contradict it, "unverified" if neither; a note saying why (cite excerpt keys if any).
 2. findings: feasibility findings for these dimensions: technical, data, skill, cost, legal_ethical (time is judged later, against the effort estimate). At least one per dimension, at most 3. effect: "supports", "concern" or "blocker" (a blocker means the project cannot succeed as described without a change). Judge for this team's skill level and size. Cite excerpt keys when evidence supports the finding.
-3. differentiation: what this project does that the existing solutions listed do not, each compared with named existing solutions (EXS keys) and rated weak, moderate or strong. If the existing solutions already cover everything, say so with a weak point; never invent a difference.
-4. risks: up to 8 risks to the project succeeding (technical, schedule, cost, skill, data, legal_ethical, dependency, security, other), each with a mitigation and, if useful, a contingency. Do not score them; QUANTUM does. affects: assumption keys the risk is about, if any.
+Be specific to this project.`,
+  },
+  pass1b: {
+    version: "veritas.pass1b@1",
+    task: `Task: validate this project before any architecture is designed (part 2 of 2; the feasibility findings are listed above).
+1. differentiation: what this project does that the existing solutions listed do not, each compared with named existing solutions (EXS keys) and rated weak, moderate or strong. If the existing solutions already cover everything, say so with a weak point; never invent a difference.
+2. risks: up to 8 risks to the project succeeding (technical, schedule, cost, skill, data, legal_ethical, dependency, security, other), each with a mitigation and, if useful, a contingency. Do not score them; QUANTUM does. affects: assumption keys the risk is about, if any.
 Be specific to this project; generic risks ("scope creep") only with a concrete reason from the model.`,
   },
   verdict: {
-    version: "veritas.verdict@1",
-    task: `Task: give the feasibility verdict that the user decides on at Checkpoint 2.
+    version: "veritas.verdict@2",
+    task: `Task: give the feasibility verdict that the user decides on at Checkpoint 2. Write reasoning and required changes for the student in plain words: never name fields of this response (such as time_finding or effect); cite entity keys like FEA-002 instead.
 1. time_finding: judge time feasibility from the effort estimate against the team's available hours before the deadline (computed below). effect: supports, concern or blocker.
 2. verdict: "proceed" (feasible as described), "proceed_with_changes" (feasible only with the required changes), or "reconsider" (not feasible for this team or deadline without reshaping the idea). Options you may choose are listed below.
 3. reasoning: 3 to 6 sentences, naming the findings and risks (by key) that decide it, and stating plainly how confident you are and why. With little evidence, say so and lower the confidence.

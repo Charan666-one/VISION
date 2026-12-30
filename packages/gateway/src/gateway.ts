@@ -52,12 +52,18 @@ export class ModelGateway {
     const models = [tier.primary, ...(tier.fallback ? [tier.fallback] : [])];
     let lastError = "no attempt made";
     let attempts = 0;
+    const daily: string[] = [];
     for (const model of models) {
       for (let a = 0; a < (this.opts.attemptsPerModel ?? 3); a++) {
         attempts++;
         const r = await this.attempt(c, model, estimate.total);
         if (r.ok) return { ...r.result, attempts };
         lastError = r.error;
+        // A daily allowance is not worth waiting for inside a task: try the fallback at once (D32).
+        if (r.fatal === "daily_limit") {
+          daily.push(r.error);
+          break;
+        }
         if (r.fatal) throw new GatewayError(r.fatal, r.error);
         if (r.waitMs) {
           c.onWait?.(r.waitMs);
@@ -65,6 +71,7 @@ export class ModelGateway {
         }
       }
     }
+    if (daily.length === models.length) throw new GatewayError("daily_limit", daily.join("; "));
     throw new GatewayError("unavailable", `the model service is unavailable: ${lastError}`);
   }
 
@@ -110,7 +117,14 @@ export class ModelGateway {
     }
     this.updatePace(model.id, res.headers);
     const text = await res.text();
-    if (res.status === 429) return this.failed(c, model, started, "rate limited", retryAfterMs(res.headers, text) ?? 5000);
+    if (res.status === 429) {
+      const wait = retryAfterMs(res.headers, text) ?? 5000;
+      // Groq names the window in the message: "tokens per day (TPD)" or "requests per day (RPD)".
+      if (/per day|\((?:TPD|RPD)\)/i.test(text)) {
+        return this.failed(c, model, started, `${model.id} has used its daily allowance on this account; it frees up in about ${humanMinutes(wait)}`, 0, "daily_limit");
+      }
+      return this.failed(c, model, started, "rate limited", wait);
+    }
     if (res.status >= 500) return this.failed(c, model, started, `provider error ${res.status}`, 2000);
     if (res.status >= 400) {
       const msg = errorMessage(text);
@@ -195,6 +209,11 @@ export function durationMs(v: string | null): number | null {
     total += m[2] === "ms" ? n : m[2] === "s" ? n * 1000 : m[2] === "m" ? n * 60_000 : n * 3_600_000;
   }
   return matched ? Math.ceil(total) : null;
+}
+
+function humanMinutes(ms: number): string {
+  const m = Math.max(1, Math.round(ms / 60000));
+  return m >= 90 ? `${Math.round(m / 60)} hours` : `${m} minute${m === 1 ? "" : "s"}`;
 }
 
 function retryAfterMs(h: { get(n: string): string | null }, body: string): number | null {
