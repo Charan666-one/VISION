@@ -76,6 +76,38 @@ export interface UnderstandingStep {
   result: string | null;
 }
 
+export interface ExcerptView {
+  key: string;
+  quote: string;
+  location: string | null;
+  sourceKey: string;
+  sourceTitle: string;
+  url: string | null;
+}
+
+export interface EngineRun {
+  engine: string;
+  status: string;
+  error: string | null;
+  /** Real progress events, in order (Workflow Spec 4). */
+  steps: { done: number; total: number; label: string }[];
+}
+
+export interface ResearchView {
+  runs: EngineRun[];
+  concepts: { key: string; name: string; explanation: string; whyItMatters: string; difficulty: string; requiredBy: string[]; mark: Mark }[];
+  glossary: { key: string; term: string; definition: string }[];
+  prerequisites: { key: string; skill: string; level: string; teamHasIt: string; effort: { low: number; likely: number; high: number; unit: string } | null; requiredBy: string[] }[];
+  skillsQuestion: { key: string; question: string; state: string } | null;
+  coverage: { key: string; category: string; status: string; resultCount: number; queries: string[]; note: string | null; noEvidence: boolean; searchedAt: string }[];
+  solutions: { key: string; name: string; kind: string; description: string; strengths: string[]; weaknesses: string[]; overlap: string; url: string | null; confidence: string; excerpts: ExcerptView[] }[];
+  approaches: { key: string; name: string; description: string; typicalUse: string; pros: string[]; cons: string[]; excerpts: ExcerptView[] }[];
+  limitations: { key: string; statement: string; appliesTo: string; appliesToName: string; excerpts: ExcerptView[] }[];
+  sources: { key: string; title: string; type: string; tier: number | null; url: string; year: number | null; venue: string | null; authors: string[]; signals: Record<string, unknown>; excerpts: ExcerptView[] }[];
+  dropped: { adapter: string; url: string | null; outcome: string; note: string | null }[];
+  searches: { adapter: string; query: string | null; outcome: string; note: string | null }[];
+}
+
 export interface ProjectView {
   id: string;
   title: string;
@@ -88,6 +120,9 @@ export interface ProjectView {
   narratives: Narrative[];
   steps: UnderstandingStep[];
   cost: { usd: number; calls: number };
+  research: ResearchView;
+  /** Engines the current stage is waiting for that this version does not have yet. */
+  waitingFor: string[];
 }
 
 export interface ProjectSummary {

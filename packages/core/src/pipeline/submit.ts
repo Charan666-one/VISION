@@ -2,6 +2,7 @@ import {
   ACTIVE_STATUSES,
   KEY_PATTERN,
   Proposal,
+  DERIVED,
   REGISTRY,
   TEMP_REF_PATTERN,
   canCreate,
@@ -400,7 +401,7 @@ class Run {
           key: keys[op.temp_ref]!,
           type: op.type,
           status: isUser ? "confirmed" : "proposed",
-          payload: substituteRefs(this.payloads.get(i)!, keyOf),
+          payload: withDerived(op.type, substituteRefs(this.payloads.get(i)!, keyOf)),
           provenance: substituteRefs(op.provenance, keyOf),
           confidence: op.confidence,
           producedBy: ctx.producedBy,
@@ -411,7 +412,7 @@ class Run {
         touched.push(e);
       } else if (op.op === "update") {
         const target = this.byKey.get(op.id)!;
-        const payload = substituteRefs(this.payloads.get(i)!, keyOf);
+        const payload = withDerived(target.type, substituteRefs(this.payloads.get(i)!, keyOf));
         const e = await updateEntity(tx, target, changesetId, version, {
           payload,
           provenance: substituteRefs(op.provenance, keyOf),
@@ -500,6 +501,15 @@ class Run {
 }
 
 /** Fields the user actually wrote on create: not fields owned by another writer that the user left at their initial value. */
+/** Derived fields are computed by CORE on every write (Spec 5.4); the writer left them null. */
+function withDerived(type: EntityTypeName, payload: Record<string, unknown>): Record<string, unknown> {
+  const rules = DERIVED[type];
+  if (!rules) return payload;
+  const out = { ...payload };
+  for (const [field, fn] of Object.entries(rules)) out[field] = fn(out);
+  return out;
+}
+
 function userWrittenFields(type: EntityTypeName, payload: Record<string, unknown>): string[] {
   const owned = REGISTRY[type].ownership.fields;
   return Object.keys(payload).filter((f) => !owned[f] || canonical(payload[f]) !== canonical(owned[f]!.initial));

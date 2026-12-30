@@ -1,13 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { dbMeter, drain, type Db, type HandlerRegistry } from "@vision/core";
 import { DEFAULT_TIERS, ModelGateway, type Transport } from "@vision/gateway";
+import { cognitoHandlers } from "@vision/cognito";
 import { genesisHandlers } from "@vision/genesis";
+import { oracleHandlers } from "@vision/oracle";
+import type { Fetcher } from "@vision/research";
 
 /** The engines this worker runs. Engines not built yet have no handler, so their jobs wait (D28). */
-export function engineHandlers(db: Db, opts: { budgetUsd?: number; transport?: Transport } = {}): HandlerRegistry {
+export function engineHandlers(db: Db, opts: { budgetUsd?: number; transport?: Transport; fetcher?: Fetcher; perCategory?: number } = {}): HandlerRegistry {
   const gw = new ModelGateway({ tiers: DEFAULT_TIERS, meter: dbMeter(db), budgetUsd: opts.budgetUsd ?? 1, transport: opts.transport });
-  return { ...genesisHandlers(gw) };
+  const fetcher: Fetcher = opts.fetcher ?? ((url, init) => fetch(url, init));
+  return { ...genesisHandlers(gw), ...cognitoHandlers(gw), ...oracleHandlers(gw, { fetcher, perCategory: opts.perCategory }) };
 }
+
+/** The engines with handlers in this version; the web app says so for stages whose engines are missing. */
+export const BUILT_ENGINES = ["GENESIS", "COGNITO", "ORACLE"] as const;
 
 /**
  * The engine worker loop (Architecture 3): runs queued jobs until the queue is empty, then

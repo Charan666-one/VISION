@@ -14,6 +14,9 @@ import { createPool, migrate, type Db } from "@vision/core";
 import type { Transport } from "@vision/gateway";
 import { engineHandlers, runWorker } from "@vision/worker";
 import { fakeModel } from "../../../packages/genesis/test/script";
+import { COGNITO_SCRIPT } from "../../../packages/cognito/test/script";
+import { ORACLE_SCRIPT } from "../../../packages/oracle/test/script";
+import { fakeWeb } from "../../../packages/research/test/fixtures";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
@@ -42,9 +45,9 @@ async function startPostgres(): Promise<string> {
   return `postgres://postgres@localhost:${port}/vision_e2e`;
 }
 
-/** The scripted model, slowed down so the live understanding steps can be seen. */
+/** The scripted model (all three built engines), slowed down so the live steps can be seen. */
 function slowScripted(ms: number): Transport {
-  const { transport } = fakeModel();
+  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT });
   return async (url, init) => {
     await new Promise((r) => setTimeout(r, ms));
     return transport(url, init);
@@ -59,7 +62,7 @@ async function main() {
   step("database ready");
 
   const stopWorker = new AbortController();
-  const worker = runWorker(db, engineHandlers(db, { transport: slowScripted(700) }), { idleMs: 300, signal: stopWorker.signal, log: () => {} });
+  const worker = runWorker(db, engineHandlers(db, { transport: slowScripted(700), fetcher: fakeWeb().fetcher }), { idleMs: 300, signal: stopWorker.signal, log: () => {} });
   cleanups.push(async () => {
     stopWorker.abort();
     await worker;
@@ -191,10 +194,29 @@ async function main() {
 
   // Stage 4: the overview, with the narratives GENESIS writes after approval
   await page.getByText("Project DNA").waitFor({ timeout: 30000 });
-  await page.getByText("Waiting · engines not built yet").waitFor();
   await page.waitForFunction(() => document.body.innerText.includes("§6"), null, { timeout: 60000 });
   await shot("07-overview");
-  step("approved; overview shows sections 1–6 and Research waiting for its engines");
+  step("approved; overview shows sections 1–6");
+
+  // Research runs (COGNITO and ORACLE, against the scripted web), then the project waits at Validate
+  await page.waitForFunction(() => document.body.innerText.includes("§9"), null, { timeout: 120000 });
+  await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
+  await page.getByText(/waits here for QUANTUM and VERITAS|waits here for VERITAS/).waitFor();
+  await shot("07b-overview-after-research");
+  step("Research done; sections 7–9 shown; Validate waits for VERITAS");
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Research", exact: true }).click();
+  await page.getByRole("heading", { name: "Research", level: 1 }).waitFor();
+  await page.getByText("Research complete").waitFor();
+  await page.getByRole("heading", { name: "Existing solutions" }).waitFor();
+  await page.getByText("Flashdeck", { exact: true }).waitFor();
+  if (await page.getByText("Imaginary Planner Pro").count()) throw new Error("an uncited solution is shown");
+  await page.getByText("Not searched", { exact: true }).waitFor();
+  await page.locator("#solutions").getByText(/Evidence · \d quote/).first().click();
+  await page.locator("#solutions blockquote").first().waitFor();
+  await page.getByRole("link", { name: "other/flashdeck" }).first().waitFor();
+  await shot("07c-research");
+  step("Research area shows concepts, prerequisites, coverage gaps, cited solutions and sources");
 
   // The decision and the baseline are in the database
   const { rows: decisions } = await db.query(`SELECT checkpoint, decision FROM checkpoint_decisions`);

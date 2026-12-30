@@ -1,8 +1,12 @@
 import "server-only";
 import { costSummary, getWorkflow, listActive, listRelations, type StoredEntity, type StoredRelation } from "@vision/core";
 import { splitQuestion } from "@vision/genesis";
+import { BUILT_ENGINES } from "@vision/worker";
 import { db } from "./db";
-import type { Check, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, StageStatus, UnderstandingStep, WorkflowView } from "../view";
+import type { Check, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, WorkflowView } from "../view";
+
+/** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
+const RESEARCH_TYPES = ["Concept", "Prerequisite", "GlossaryTerm", "Source", "SourceExcerpt", "ResearchCoverage", "ExistingSolution", "Approach", "Limitation", "Dataset"];
 
 /** How far through the four checkpoints each workflow state is (D14). */
 const PHASE: Record<string, number> = {
@@ -151,7 +155,7 @@ export async function projectView(projectId: string): Promise<ProjectView | null
   const order = { affects_verdict: 0, affects_section: 1, informational: 2 } as Record<string, number>;
   questions.sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3) || a.key.localeCompare(b.key, undefined, { numeric: true }));
 
-  const shown = active.filter((e) => !["Idea", "OpenQuestion", "SectionNarrative", "ProjectContext"].includes(e.type));
+  const shown = active.filter((e) => !["Idea", "OpenQuestion", "SectionNarrative", "ProjectContext", ...RESEARCH_TYPES].includes(e.type));
   const ctx = active.find((e) => e.type === "ProjectContext") ?? null;
   const idea = active.filter((e) => e.type === "Idea").at(-1);
   const narratives: Narrative[] = active
@@ -171,6 +175,74 @@ export async function projectView(projectId: string): Promise<ProjectView | null
     narratives,
     steps: await understandingSteps(projectId, active),
     cost: { usd: cost.reduce((s, c) => s + c.cost_usd, 0), calls: cost.reduce((s, c) => s + c.calls, 0) },
+    research: await researchView(projectId, active, liveRels, openAbout),
+    waitingFor: await waitingFor(projectId, w?.state ?? null),
+  };
+}
+
+/** Queued jobs of the current stage whose engine has no handler in this version (D28). */
+async function waitingFor(projectId: string, state: string | null): Promise<string[]> {
+  if (!state) return [];
+  const { rows } = await db().query(
+    `SELECT DISTINCT engine FROM jobs WHERE project_id = $1 AND stage = $2 AND status = 'queued'`,
+    [projectId, state],
+  );
+  return rows.map((r) => r.engine as string).filter((e) => !(BUILT_ENGINES as readonly string[]).includes(e)).sort();
+}
+
+async function researchView(projectId: string, active: StoredEntity[], rels: StoredRelation[], openAbout: Map<string, string[]>): Promise<ResearchView> {
+  const q = db();
+  const of = (t: string) => active.filter((e) => e.type === t).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  const byKey = new Map(active.map((e) => [e.key, e]));
+  const p = (e: StoredEntity) => e.payload as Record<string, unknown>;
+  const excerpt = (key: string): ExcerptView | null => {
+    const x = byKey.get(key);
+    if (!x) return null;
+    const src = byKey.get(String(p(x).source));
+    return { key, quote: String(p(x).quote), location: (p(x).location as string | null) ?? null, sourceKey: String(p(x).source), sourceTitle: src ? String(p(src).title) : String(p(x).source), url: src ? String(p(src).url) : null };
+  };
+  const cites = (e: StoredEntity) => e.provenance.excerpt_refs.map(excerpt).filter((x): x is ExcerptView => x !== null);
+  const needs = (key: string) => rels.filter((r) => r.link_type === "requires_knowledge" && r.to_key === key).map((r) => r.from_key);
+
+  const { rows: jobs } = await q.query(
+    `SELECT DISTINCT ON (engine) id, engine, status, error FROM jobs WHERE project_id = $1 AND stage = 'Research' ORDER BY engine, created_at DESC`,
+    [projectId],
+  );
+  const runs: EngineRun[] = [];
+  for (const j of jobs) {
+    const { rows: ev } = await q.query(
+      `SELECT data FROM workflow_events WHERE project_id = $1 AND type = 'task_progress' AND data->>'job' = $2 ORDER BY id`,
+      [projectId, j.id],
+    );
+    runs.push({ engine: j.engine, status: j.status, error: j.error, steps: ev.map((e) => ({ done: Number(e.data.done), total: Number(e.data.total), label: String(e.data.label) })) });
+  }
+  const { rows: log } = await q.query(
+    `SELECT adapter, kind, query, url, outcome, note FROM research_log WHERE project_id = $1 AND job_id = (SELECT id FROM jobs WHERE project_id = $1 AND engine = 'ORACLE' ORDER BY created_at DESC LIMIT 1) ORDER BY id`,
+    [projectId],
+  );
+  const oq = active.find((e) => e.type === "OpenQuestion" && (e.creator === "COGNITO" || String(e.payload.raised_by).startsWith("COGNITO")));
+
+  return {
+    runs,
+    concepts: of("Concept").map((e) => ({ key: e.key, name: String(p(e).name), explanation: String(p(e).explanation), whyItMatters: String(p(e).why_it_matters), difficulty: String(p(e).difficulty), requiredBy: needs(e.key), mark: mark(e, new Set(openAbout.keys())) })),
+    glossary: of("GlossaryTerm").map((e) => ({ key: e.key, term: String(p(e).term), definition: String(p(e).definition) })),
+    prerequisites: of("Prerequisite").map((e) => ({ key: e.key, skill: String(p(e).skill), level: String(p(e).required_level), teamHasIt: String(p(e).team_has_it), effort: (p(e).learning_effort as ResearchView["prerequisites"][number]["effort"]) ?? null, requiredBy: needs(e.key) })),
+    skillsQuestion: oq ? { key: oq.key, question: String(oq.payload.question), state: String(oq.payload.state) } : null,
+    coverage: of("ResearchCoverage").map((e) => ({ key: e.key, category: String(p(e).category), status: String(p(e).status), resultCount: Number(p(e).result_count), queries: (p(e).queries as string[]) ?? [], note: (p(e).failure_note as string | null) ?? null, noEvidence: p(e).no_evidence_found === true, searchedAt: String(p(e).searched_at) }))
+      .sort((a, b) => ["academic", "open_source", "commercial"].indexOf(a.category) - ["academic", "open_source", "commercial"].indexOf(b.category)),
+    solutions: of("ExistingSolution").map((e) => ({ key: e.key, name: String(p(e).name), kind: String(p(e).kind), description: String(p(e).description), strengths: (p(e).strengths as string[]) ?? [], weaknesses: (p(e).weaknesses as string[]) ?? [], overlap: String(p(e).overlap), url: (p(e).url as string | null) ?? null, confidence: e.confidence.level, excerpts: cites(e) })),
+    approaches: of("Approach").map((e) => ({ key: e.key, name: String(p(e).name), description: String(p(e).description), typicalUse: String(p(e).typical_use), pros: (p(e).pros as string[]) ?? [], cons: (p(e).cons as string[]) ?? [], excerpts: cites(e) })),
+    limitations: of("Limitation").map((e) => {
+      const t = byKey.get(String(p(e).applies_to));
+      return { key: e.key, statement: String(p(e).statement), appliesTo: String(p(e).applies_to), appliesToName: t ? String(t.payload.name ?? t.key) : String(p(e).applies_to), excerpts: cites(e) };
+    }),
+    sources: of("Source").map((e) => ({
+      key: e.key, title: String(p(e).title), type: String(p(e).source_type), tier: (p(e).credibility_tier as number | null) ?? null, url: String(p(e).url),
+      year: (p(e).year as number | null) ?? null, venue: (p(e).venue as string | null) ?? null, authors: (p(e).authors as string[]) ?? [], signals: (p(e).signals as Record<string, unknown>) ?? {},
+      excerpts: of("SourceExcerpt").filter((x) => p(x).source === e.key).map((x) => excerpt(x.key)!).filter(Boolean),
+    })),
+    dropped: log.filter((r) => String(r.outcome).startsWith("dropped")).map((r) => ({ adapter: r.adapter, url: r.url, outcome: r.outcome, note: r.note })),
+    searches: log.filter((r) => r.kind === "search" && r.url === null).map((r) => ({ adapter: r.adapter, query: r.query, outcome: r.outcome, note: r.note })),
   };
 }
 

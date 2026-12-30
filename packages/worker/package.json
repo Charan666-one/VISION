@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@vision/core": "0.1.0", "@vision/gateway": "0.1.0", "@vision/genesis": "0.1.0" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@vision/core": "0.1.0",
+    "@vision/gateway": "0.1.0",
+    "@vision/genesis": "0.1.0",
+    "@vision/cognito": "0.1.0",
+    "@vision/oracle": "0.1.0",
+    "@vision/research": "0.1.0"
+  }
 }

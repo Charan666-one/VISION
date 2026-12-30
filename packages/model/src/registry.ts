@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { ENGINES, type EngineName, type Writer } from "./actors";
 import * as M1 from "./payloads/milestone1";
+import * as R from "./payloads/research";
 
 /**
  * The entity type registry: every type of Project Model Spec v1.2 (Sections 5–6), with its key
@@ -133,16 +134,28 @@ const DEFS: Record<EntityTypeName, Def> = {
     payload: M1.Constraint,
   },
 
-  Concept: { prefix: "CPT", pack: "software", ownership: single("COGNITO"), payload: null },
-  Prerequisite: { prefix: "PRQ", pack: "software", ownership: single("COGNITO"), payload: null },
-  GlossaryTerm: { prefix: "GLO", pack: "software", ownership: single("COGNITO"), payload: null },
+  Concept: { prefix: "CPT", pack: "software", ownership: single("COGNITO"), payload: R.Concept },
+  Prerequisite: { prefix: "PRQ", pack: "software", ownership: single("COGNITO"), payload: R.Prerequisite },
+  GlossaryTerm: { prefix: "GLO", pack: "software", ownership: single("COGNITO"), payload: R.GlossaryTerm },
 
-  Source: { prefix: "SRC", pack: "software", ownership: single("ORACLE", { derived: ["credibility_tier"] }), payload: null },
-  SourceExcerpt: { prefix: "EXC", pack: "software", ownership: single("ORACLE"), payload: null },
-  ResearchCoverage: { prefix: "COV", pack: "software", ownership: single("ORACLE"), payload: null },
-  ExistingSolution: { prefix: "EXS", pack: "software", ownership: single("ORACLE"), payload: null },
-  Approach: { prefix: "APR", pack: "software", ownership: single("ORACLE"), payload: null },
-  Limitation: { prefix: "LIM", pack: "software", ownership: creatorOwned(["ORACLE", "VERITAS"]), payload: null },
+  Source: { prefix: "SRC", pack: "software", ownership: single("ORACLE", { derived: ["credibility_tier"] }), payload: R.Source },
+  SourceExcerpt: {
+    prefix: "EXC",
+    pack: "software",
+    ownership: single("ORACLE"),
+    payload: R.SourceExcerpt,
+    refFields: [{ field: "source", targets: ["Source"], many: false }],
+  },
+  ResearchCoverage: { prefix: "COV", pack: "software", ownership: single("ORACLE"), payload: R.ResearchCoverage },
+  ExistingSolution: { prefix: "EXS", pack: "software", ownership: single("ORACLE"), payload: R.ExistingSolution },
+  Approach: { prefix: "APR", pack: "software", ownership: single("ORACLE"), payload: R.Approach },
+  Limitation: {
+    prefix: "LIM",
+    pack: "software",
+    ownership: creatorOwned(["ORACLE", "VERITAS"]),
+    payload: R.Limitation,
+    refFields: [{ field: "applies_to", targets: ["Approach", "ExistingSolution", "TechnologyOption"], many: false }],
+  },
 
   Assumption: {
     prefix: "ASM",
@@ -240,7 +253,13 @@ const DEFS: Record<EntityTypeName, Def> = {
     refFields: [{ field: "mentions", targets: "any", many: true }],
   },
 
-  Dataset: { prefix: "DS", pack: "ml_data", ownership: creatorOwned(["ORACLE", "ATLAS"]), payload: null },
+  Dataset: {
+    prefix: "DS",
+    pack: "ml_data",
+    ownership: creatorOwned(["ORACLE", "ATLAS"]),
+    payload: R.Dataset,
+    refFields: [{ field: "source", targets: ["Source"], many: false }],
+  },
   ModelOption: { prefix: "MOD", pack: "ml_data", ownership: single("ATLAS"), payload: null },
   Metric: { prefix: "MET", pack: "ml_data", ownership: single("ATLAS", { fields: { target: owned("VERITAS") } }), payload: null },
   Baseline: { prefix: "BSL", pack: "ml_data", ownership: single("ORACLE"), payload: null },
@@ -285,3 +304,12 @@ export function writesOf(w: Writer): EntityTypeName[] {
 }
 
 export type { EngineName, Writer };
+
+/**
+ * Derived fields (Spec 5.4): CORE computes them when an entity is written; no writer sets them.
+ * Every field listed in an ownership's `derived` must have a rule here.
+ */
+export const DERIVED: Partial<Record<EntityTypeName, Record<string, (payload: Record<string, unknown>) => unknown>>> = {
+  Source: { credibility_tier: (p) => R.credibilityTier(p.source_type as R.SourceType) },
+};
+

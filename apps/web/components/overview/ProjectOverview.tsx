@@ -6,12 +6,18 @@ import { StageProblem } from "../StatusPanel";
 const SECTION_TITLE: Record<number, string> = {
   1: "Project overview", 2: "Problem statement", 3: "Objectives and expected outcomes",
   4: "Target users", 5: "Functional requirements", 6: "Non-functional requirements",
+  7: "Technical domain explanation", 8: "Knowledge prerequisites", 9: "Existing solution research",
 };
+const PART: { label: string; sections: number[]; pending: string }[] = [
+  { label: "Part I, Understanding", sections: [1, 2, 3, 4, 5, 6], pending: "GENESIS is writing sections 1 to 6." },
+  { label: "Part II, Research", sections: [7, 8, 9], pending: "COGNITO and ORACLE write sections 7 to 9 during Research." },
+];
+const ENGINE_NAME: Record<string, string> = { VERITAS: "VERITAS", QUANTUM: "QUANTUM", NEXUS: "NEXUS", ATLAS: "ATLAS", HOLO: "HOLO", EVOLVE: "EVOLVE" };
 
 /** Engines that run in each stage after Checkpoint 1, and whether they are built yet. */
 const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT")[]; text: string }> = {
   Research: { engines: ["OR", "CG"], text: "ORACLE researches existing work while COGNITO maps the knowledge you need." },
-  Validate: { engines: ["VR", "QT"], text: "VERITAS validates assumptions and feasibility." },
+  Validate: { engines: ["VR", "QT"], text: "VERITAS validates assumptions, feasibility and differentiation; QUANTUM scores the risks." },
 };
 
 /**
@@ -25,7 +31,8 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
   const next = NEXT[w.state];
   const stopped = w.status === "incomplete" || w.status === "paused_budget";
   // A stage whose engines are not built stops as "not built yet" (D28) or waits with queued jobs.
-  const notBuilt = (w.status === "incomplete" && /not built yet/.test(w.reason ?? "")) || (w.state === "Research" && w.status === "running");
+  const notBuilt = (w.status === "incomplete" && /not built yet/.test(w.reason ?? "")) || view.waitingFor.length > 0;
+  const missing = view.waitingFor.map((e) => ENGINE_NAME[e] ?? e);
 
   return (
     <div className="mx-auto w-full max-w-[880px] px-6 pb-24 pt-10">
@@ -77,7 +84,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         {next && <p className="mt-3 max-w-[640px] text-[14px] leading-[22px] text-ink-2">{next.text}</p>}
         {notBuilt && (
           <p className="mt-2 max-w-[640px] text-[14px] leading-[22px] text-ink-3">
-            This version of VISION has GENESIS only. The project waits here, with its jobs queued, until those engines are added. Nothing is simulated.
+            This version of VISION has GENESIS, COGNITO and ORACLE. The project waits here for {missing.length ? missing.join(" and ") : "the missing engines"}, with its jobs queued, until they are added. Nothing is simulated.
           </p>
         )}
         {stopped && !notBuilt && <StageProblem projectId={view.id} status={w.status} reason={w.reason} />}
@@ -86,28 +93,34 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         </p>
       </section>
 
-      {/* Sections 1–6, as GENESIS wrote them */}
-      <section aria-labelledby="narr-h" className="pt-8">
-        <h2 id="narr-h" className="label text-ink-3">
-          Blueprint · Part I, Understanding
-        </h2>
-        {view.narratives.length === 0 ? (
-          <p className="mt-4 text-[14px] text-ink-3">{w.checkpointsDone === 0 ? "Written after you approve Checkpoint 1." : "GENESIS is writing sections 1 to 6."}</p>
-        ) : (
-          <div className="mt-2">
-            {view.narratives.map((s) => (
-              <article key={s.key} className="border-b border-line py-6">
-                <h3 className="flex items-baseline gap-3 text-[18px] font-semibold leading-[26px]">
-                  <span className="font-mono text-[12px] font-normal text-ink-3">§{s.section}</span>
-                  {SECTION_TITLE[s.section] ?? `Section ${s.section}`}
-                </h3>
-                <p className="mt-3 max-w-[680px] whitespace-pre-line text-[16px] leading-[27px] text-ink-2">{s.text}</p>
-              </article>
-            ))}
-            <p className="mt-4 text-[13px] text-ink-3">Proposed by GENESIS from your confirmed reconstruction. Tables for these sections come with the blueprint reader.</p>
-          </div>
-        )}
-      </section>
+      {/* The narratives written so far, by blueprint part */}
+      {PART.map((part) => {
+        const mine = view.narratives.filter((x) => part.sections.includes(x.section));
+        if (part.sections[0] === 7 && mine.length === 0 && w.checkpointsDone === 0) return null;
+        return (
+          <section key={part.label} aria-label={`Blueprint ${part.label}`} className="pt-8">
+            <h2 className="label text-ink-3">Blueprint · {part.label}</h2>
+            {mine.length === 0 ? (
+              <p className="mt-4 text-[14px] text-ink-3">{w.checkpointsDone === 0 ? "Written after you approve Checkpoint 1." : part.pending}</p>
+            ) : (
+              <div className="mt-2">
+                {mine.map((s) => (
+                  <article key={s.key} className="border-b border-line py-6">
+                    <h3 className="flex items-baseline gap-3 text-[18px] font-semibold leading-[26px]">
+                      <span className="font-mono text-[12px] font-normal text-ink-3">§{s.section}</span>
+                      {SECTION_TITLE[s.section] ?? `Section ${s.section}`}
+                    </h3>
+                    <p className="mt-3 max-w-[680px] whitespace-pre-line text-[16px] leading-[27px] text-ink-2">{s.text}</p>
+                  </article>
+                ))}
+                <p className="mt-4 text-[13px] text-ink-3">
+                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : "Proposed by COGNITO and ORACLE. The evidence behind section 9 is under Research."} Tables for these sections come with the blueprint reader.
+                </p>
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
