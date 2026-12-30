@@ -79,7 +79,17 @@ const GATES: Record<string, GateDef> = {
   G5: { severity: "blocking", check: null },
   G6: { severity: "blocking", check: null },
   G7: { severity: "blocking", check: null },
-  G8: { severity: "blocking", check: null },
+  G8: {
+    severity: "blocking",
+    check: (m) =>
+      m.ofType("Estimate").flatMap((e) => {
+        const r = e.payload.range as { low: number; likely: number; high: number };
+        const out: Omit<GateViolation, "gate" | "severity">[] = [];
+        if (!(r.low <= r.likely && r.likely <= r.high)) out.push({ message: `${e.key} has a range that is not low ≤ likely ≤ high.`, about: [e.key] });
+        if (e.provenance.assumption_refs.length === 0) out.push({ message: `${e.key} names no assumption it rests on.`, about: [e.key] });
+        return out;
+      }),
+  },
   G9: {
     severity: "blocking",
     check: (m) =>
@@ -88,9 +98,34 @@ const GATES: Record<string, GateDef> = {
         .map((e) => ({ message: `${e.key} is marked as evidence but cites no source excerpt.`, about: [e.key] })),
   },
   G10: { severity: "acknowledgeable", check: null },
-  G11: { severity: "blocking", check: null },
-  G12: { severity: "blocking", check: null },
-  G13: { severity: "blocking", check: null },
+  G11: {
+    severity: "blocking",
+    check: (m) =>
+      m.ofType("Risk").flatMap((r) => {
+        const p = r.payload as { likelihood: number | null; impact: number | null; score: number | null; mitigation: string | null };
+        const out: Omit<GateViolation, "gate" | "severity">[] = [];
+        const expected = p.likelihood !== null && p.impact !== null ? p.likelihood * p.impact : null;
+        if (p.score !== expected) out.push({ message: `${r.key} has a score that is not likelihood × impact.`, about: [r.key] });
+        if ((p.score ?? 0) >= 15 && !p.mitigation) out.push({ message: `${r.key} scores ${p.score} but has no mitigation.`, about: [r.key] });
+        return out;
+      }),
+  },
+  G12: {
+    severity: "blocking",
+    check: (m) => {
+      const have = new Set(m.ofType("ResearchCoverage").map((c) => c.payload.category));
+      return ["academic", "open_source", "commercial"]
+        .filter((c) => !have.has(c))
+        .map((c) => ({ message: `There is no research coverage record for ${c.replace("_", "-")} work.`, about: [] }));
+    },
+  },
+  G13: {
+    severity: "blocking",
+    check: (m) =>
+      m.ofType("Source")
+        .filter((s) => (s.payload.source_type === "peer_reviewed" || s.payload.source_type === "preprint") && s.payload.resolution !== "resolved")
+        .map((s) => ({ message: `${s.key} is cited as a paper but its citation was not resolved.`, about: [s.key] })),
+  },
   G14: {
     severity: "blocking",
     check: (m) => {

@@ -13,11 +13,11 @@ export const TEST_CONTEXT = {
 };
 
 /** `handlers` must be GENESIS's only, so the run stops with Research's jobs queued. */
-export async function projectAtResearch(db: Db, handlers: HandlerRegistry, opts: { team?: { name_or_role: string; skills: string[] }[] } = {}) {
+export async function projectAtResearch(db: Db, handlers: HandlerRegistry, opts: { team?: { name_or_role: string; skills: string[] }[]; context?: Partial<typeof TEST_CONTEXT> } = {}) {
   const { projectId } = await newProject(db);
   const ops = [
     create(1, "Idea", { raw_text: REVISION_IDEA, submitted_at: new Date().toISOString() }, { ...inference, kind: "user_stated" }),
-    create(2, "ProjectContext", TEST_CONTEXT, { ...inference, kind: "user_stated" }),
+    create(2, "ProjectContext", { ...TEST_CONTEXT, ...opts.context }, { ...inference, kind: "user_stated" }),
     ...(opts.team ?? []).map((t, i) => create(3 + i, "TeamMember", { ...t, hours_per_week: null }, { ...inference, kind: "user_stated" })),
   ];
   const r = await submitProposal(db, { projectId, writer: "user", producedBy: userActor("u"), origin: "user_edit" }, proposal("user", ops));

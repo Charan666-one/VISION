@@ -7,3 +7,4 @@ export * from "./links";
 export * from "./proposal";
 export * as Payloads from "./payloads/milestone1";
 export * as ResearchPayloads from "./payloads/research";
+export * as ValidatePayloads from "./payloads/validate";

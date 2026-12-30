@@ -42,3 +42,24 @@ export function narrativeOp(
   if (existing.status === "confirmed" || existing.user_edited_fields.length) return { op: "suggest", id: existing.key, base_version: existing.version, payload, reason: "Refreshed from the latest model." };
   return { op: "update", id: existing.key, base_version: existing.version, payload, ...prov };
 }
+
+/**
+ * The team's available hours before the deadline (QUANTUM's Validate task, used by VERITAS's time
+ * finding): hours per week per person × team size × weeks from `today` to the deadline. Null when
+ * the deadline or the hours are not known. Deterministic: this is VISION's own arithmetic.
+ */
+export function availableHours(
+  ctx: { deadline: string | null; team_size: number; hours_per_week: unknown } | null,
+  today: Date = new Date(),
+): { low: number; likely: number; high: number; weeks: number } | null {
+  const h = ctx?.hours_per_week as { low: number; likely: number; high: number } | null | undefined;
+  if (!ctx?.deadline || !h) return null;
+  const days = (Date.parse(`${ctx.deadline}T00:00:00Z`) - Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86_400_000;
+  const weeks = Math.max(0, days / 7);
+  const n = Math.max(1, ctx.team_size);
+  const r = (x: number) => Math.round(x * weeks * n);
+  return { low: r(h.low), likely: r(h.likely), high: r(h.high), weeks: Math.round(weeks * 10) / 10 };
+}
+
+/** PERT expected value of a three-point range (Engine Contracts 9). */
+export const pert = (r: { low: number; likely: number; high: number }) => Math.round((r.low + 4 * r.likely + r.high) / 6);

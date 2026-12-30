@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { ENGINES, type EngineName, type Writer } from "./actors";
 import * as M1 from "./payloads/milestone1";
 import * as R from "./payloads/research";
+import * as V from "./payloads/validate";
 
 /**
  * The entity type registry: every type of Project Model Spec v1.2 (Sections 5–6), with its key
@@ -165,9 +166,15 @@ const DEFS: Record<EntityTypeName, Def> = {
     }),
     payload: M1.Assumption,
   },
-  FeasibilityFinding: { prefix: "FEA", pack: "software", ownership: single("VERITAS"), payload: null },
-  FeasibilityVerdict: { prefix: "VRD", pack: "software", ownership: single("VERITAS"), payload: null },
-  DifferentiationPoint: { prefix: "DIF", pack: "software", ownership: single("VERITAS"), payload: null },
+  FeasibilityFinding: { prefix: "FEA", pack: "software", ownership: single("VERITAS"), payload: V.FeasibilityFinding },
+  FeasibilityVerdict: { prefix: "VRD", pack: "software", ownership: single("VERITAS"), payload: V.FeasibilityVerdict },
+  DifferentiationPoint: {
+    prefix: "DIF",
+    pack: "software",
+    ownership: single("VERITAS"),
+    payload: V.DifferentiationPoint,
+    refFields: [{ field: "compared_to", targets: ["ExistingSolution"], many: true }],
+  },
   Risk: {
     prefix: "RSK",
     pack: "software",
@@ -175,7 +182,7 @@ const DEFS: Record<EntityTypeName, Def> = {
       fields: { likelihood: owned("QUANTUM"), impact: owned("QUANTUM") },
       derived: ["score"],
     }),
-    payload: null,
+    payload: V.Risk,
   },
   TestStrategyItem: { prefix: "TST", pack: "software", ownership: single("VERITAS"), payload: null },
 
@@ -201,7 +208,13 @@ const DEFS: Record<EntityTypeName, Def> = {
 
   Dependency: { prefix: "DEP", pack: "software", ownership: single("NEXUS"), payload: null },
   DataFlow: { prefix: "DFL", pack: "software", ownership: single("NEXUS"), payload: null },
-  Estimate: { prefix: "EST", pack: "software", ownership: single("QUANTUM"), payload: null },
+  Estimate: {
+    prefix: "EST",
+    pack: "software",
+    ownership: single("QUANTUM"),
+    payload: V.Estimate,
+    refFields: [{ field: "subject", targets: ["Component", "WorkPackage", "InfrastructureElement", "Milestone", "ProjectContext"], many: false }],
+  },
   ArchitectureVariant: { prefix: "VAR", pack: "software", ownership: single("EVOLVE"), payload: null },
   Enhancement: { prefix: "ENH", pack: "software", ownership: single("EVOLVE"), payload: null },
   ImpactReport: { prefix: "IMR", pack: "software", ownership: single("CORE", { fields: { summary: owned("EVOLVE") } }), payload: null },
@@ -311,5 +324,6 @@ export type { EngineName, Writer };
  */
 export const DERIVED: Partial<Record<EntityTypeName, Record<string, (payload: Record<string, unknown>) => unknown>>> = {
   Source: { credibility_tier: (p) => R.credibilityTier(p.source_type as R.SourceType) },
+  Risk: { score: V.riskScore },
 };
 

@@ -174,9 +174,22 @@ async function conceptsAndPrerequisites(env: Env, ctx: TaskContext): Promise<Tas
   return ok;
 }
 
+/**
+ * Validate (E11): attach retrieved learning resources to prerequisites, each with its excerpt.
+ * ORACLE does not retrieve learning resources yet (D31), so nothing is attached and the
+ * prerequisites keep empty resource lists: never remembered links. No model call.
+ */
+async function linkResources(ctx: TaskContext): Promise<TaskOutcome> {
+  const slice = await buildSlice(ctx.db, ctx.job.project_id, ["Prerequisite"]);
+  const n = slice.ofType("Prerequisite").length;
+  await ctx.progress(1, 1, n ? `no learning resources were retrieved in this version · ${n} prerequisites keep empty resource lists` : "no prerequisites to link");
+  return ok;
+}
+
 export function cognitoHandlers(gw: ModelGateway): HandlerRegistry {
   const env = { gw };
   return {
     "COGNITO.concepts_and_prerequisites": { version: COGNITO_VERSION, run: (ctx) => guarded(() => conceptsAndPrerequisites(env, ctx)) },
+    "COGNITO.link_resources": { version: COGNITO_VERSION, run: (ctx) => guarded(() => linkResources(ctx)) },
   };
 }
