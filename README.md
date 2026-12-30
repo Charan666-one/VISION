@@ -9,7 +9,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 
 ## Status
 
-**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE and GENESIS are built, and the web app runs from a new idea through Checkpoint 1. The other engines are not built yet; a project waits at Research until ORACLE and COGNITO exist.
+**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO and ORACLE are built. The web app runs from a new idea through Checkpoint 1 and Research. The other engines are not built yet; a project waits at Validate until VERITAS and QUANTUM exist.
 
 ## Documents
 
@@ -38,7 +38,10 @@ VISION CORE is being built in TypeScript (D20, D26):
 - [`packages/core`](packages/core): the PostgreSQL store, the five-step proposal pipeline, the workflow and the job queue.
 - [`packages/gateway`](packages/gateway): the Model Gateway (Groq, tiers, retries, rate-limit pacing, budget guard);
 - [`packages/engine-kit`](packages/engine-kit): what every engine shares (slices, house rules, structured calls, proposal building);
-- [`packages/genesis`](packages/genesis): GENESIS, from the idea to Checkpoint 1.
+- [`packages/genesis`](packages/genesis): GENESIS, from the idea to Checkpoint 1;
+- [`packages/research`](packages/research): the Research Gateway (GitHub, OpenAlex, Semantic Scholar, arXiv, citation resolution through Crossref, de-duplication, injection pre-screen, quote checks);
+- [`packages/cognito`](packages/cognito): COGNITO, the concepts, glossary and prerequisites (sections 7 and 8);
+- [`packages/oracle`](packages/oracle): ORACLE, existing solutions, approaches and limitations from retrieved sources only (section 9);
 - [`packages/worker`](packages/worker): the engine worker process that runs queued engine tasks;
 - [`apps/web`](apps/web): the web app (Next.js): My Projects, the idea input, live understanding, Checkpoint 1 and the project overview.
 
@@ -59,11 +62,13 @@ docker compose up -d
 TEST_DATABASE_URL=postgres://vision:vision@localhost:5432/vision npm test
 ```
 
-To run a real idea through GENESIS to Checkpoint 1 with the model (it prints the reconstruction, the questions and the cost). `--confirm` lets VISION assume every answer and confirms Checkpoint 1, which also writes the narratives for sections 1 to 6:
+To run a real idea through every built engine with the model and the real research sources. It lets VISION assume every answer, confirms Checkpoint 1, runs Research, and prints what each engine produced, the research log and the cost. `--no-confirm` stops at Checkpoint 1:
 
 ```bash
-DATABASE_URL=postgres://vision:vision@localhost:5432/vision GROQ_API_KEY=your-key npx tsx packages/genesis/src/cli.ts "your idea" --confirm
+DATABASE_URL=postgres://vision:vision@localhost:5432/vision GROQ_API_KEY=your-key npx tsx packages/worker/src/live-cli.ts "your idea"
 ```
+
+Research needs outbound access to api.github.com, raw.githubusercontent.com, api.openalex.org, api.semanticscholar.org, export.arxiv.org and api.crossref.org. A source that cannot be reached is recorded as a gap in the coverage, not hidden. ORACLE sends only keyword queries built from the confirmed problem and features, never the idea text.
 
 Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1` (Node 22.21 or later), because Node's built-in fetch does not read `HTTPS_PROXY` otherwise. On Groq's free plan a run to Checkpoint 1 takes about four minutes, because of the per-minute token limit, and uses about 9 of the 100 daily requests.
 

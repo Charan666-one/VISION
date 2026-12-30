@@ -19,11 +19,12 @@ export const SYSTEM = systemPrompt(ROLE);
 
 export const PROMPTS = {
   concepts: {
-    version: "cognito.concepts@1",
+    version: "cognito.concepts@2",
     task: `Task: list the domain concepts this project's requirements depend on, at most 12, most important first.
 - Each concept: a short name; an explanation pitched exactly at the stated skill level (beginner: plain words and an everyday analogy; intermediate: precise terms, briefly defined; advanced: concise and technical); why it matters for THIS project, naming what it affects; a difficulty (basic, intermediate, advanced).
 - required_by: the keys of the requirements (FR-…) that depend on the concept. Every concept needs at least one. A concept no requirement needs does not belong here.
 - Concepts are ideas to understand (for example "spaced repetition", "time zones in scheduling"), not tools or products to install.
+- Start with the domain science or technique behind the core features: when the project relies on an established method or research field (from psychology, statistics, machine learning, networking and so on), name it by its established term, even if the user described it in everyday words. Generic software skills (APIs, databases, responsive design) come after, and only when a requirement really depends on them.
 - glossary: short definitions of the technical terms that appear in the requirements or in your explanations and that this user might not know (at most 20). Terms only; no concepts repeated.`,
   },
   prerequisites: {

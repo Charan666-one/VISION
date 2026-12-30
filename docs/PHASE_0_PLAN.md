@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.19 · 2026-12-30 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.20 · 2026-12-30 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -884,3 +884,25 @@ The specifications leave these details open. The code settles them as follows, a
 6. **Single local user** (D20): one built-in developer user owns every project, and each action and stream checks ownership, so sign-in can be added without changing them.
 7. **The browser test** (`apps/web/e2e/checkpoint1.ts`) runs the real web app, worker and database with the scripted test model shared with the GENESIS tests, so it spends no model requests.
 
+### D31 — Implementation details of COGNITO, ORACLE and the Research Gateway *(recorded 2026-12-30, under D26)*
+
+1. **The Research Gateway** (`packages/research`) is a separate package that only fetches and cleans text. Sources in this version: GitHub (search plus README) for open source; OpenAlex, Semantic Scholar and arXiv for academic work. Every paper is resolved before it is kept: a DOI through Crossref, an arXiv id through arXiv, with a title-similarity check. A paper that cannot be resolved is left out and logged, never kept unverified (D11). Results are de-duplicated by DOI, arXiv id, URL and title.
+2. **Privacy:** ORACLE sends only keyword queries, written from the confirmed problem, features and must/should requirements, then cleaned in code (lower case, no quotes or operators, at most six words). The idea text is never sent to a research source. Requests carry a generic user agent.
+3. **Untrusted text is screened twice** before any engine reads it: a deterministic pre-screen for instruction-like text, then the Guard model in batches of five. A page with no verdict is dropped (fail-safe). Each screened page is shown to the reading model fenced and labelled as untrusted.
+4. **Quotes are checked in code.** The reading model returns claims with quotes; a quote is kept only if it occurs in the fetched text (at least 20 characters, whitespace-normalised). Identical passages are stored once. The fetched text of every kept source is stored in the research log, so any excerpt can be checked again later.
+5. **Synthesis rests on stored excerpts only.** Existing solutions, approaches and limitations must cite excerpt keys from this run; an entry citing nothing retrieved is dropped. The kind and URL of an existing solution come from its first cited source, not from the model.
+6. **Coverage for all three categories** is always written (G12). A category whose sources all failed is "failed"; one with some failures, or with papers that could not be verified, is "partial", with the reason. Commercial products are recorded as "failed: not searched" until a web-search provider is chosen (D11, open item A4): their absence is stated, never implied to be "nothing found".
+7. **CORE derives the credibility tier** of a Source from its type (peer-reviewed and official docs tier 1; preprints, repositories, packages and model cards tier 2; the rest tier 3). Engines cannot set it.
+8. **COGNITO** lists domain concepts (each needed by at least one requirement, linked by `requires_knowledge`), a glossary, and prerequisites. A prerequisite is marked as the team's only when a team member lists the skill; otherwise its status is "unknown", and one Checkpoint 2 question asks about those skills. Learning effort is stored as a range in hours, marked as VISION's estimate.
+9. **Re-runs** withdraw the engine's earlier unconfirmed output before writing new output; confirmed items are kept.
+10. **Gaps left in the specification, handled for now:**
+    - Learning resources for prerequisites (E11) are not retrieved yet. ORACLE runs in parallel with COGNITO, so the prerequisites do not exist when ORACLE searches; this is left to `COGNITO.link_resources` in Validate.
+    - Baselines (BSL) are not written, because they need ATLAS's metrics.
+    - Embedding-based de-duplication (D20) is deferred; de-duplication uses identifiers and titles.
+    - Datasets are not searched yet, even for ML projects.
+    - Semantic Scholar rate-limits requests without a key (HTTP 429). That is recorded as a partial gap; an API key can be added later.
+11. **Network:** research needs api.github.com, raw.githubusercontent.com, api.openalex.org, api.semanticscholar.org, export.arxiv.org and api.crossref.org. The cloud development environment was given exactly these hosts, plus Groq.
+12. **Measured on two live runs** (a revision-planner idea), each from the idea through Checkpoint 1 and Research:
+    - each took about 6½ minutes and cost about $0.02 on Groq's free plan; ORACLE made 8 to 10 model calls and COGNITO 2 to 3.
+    - The first run showed three faults: duplicate quotes, queries that missed the established term (spaced repetition), and a health-care review listed as an existing solution. They were fixed with quote de-duplication and prompt versions `oracle.queries@2`, `oracle.solutions@2` and `cognito.concepts@2`. The second run found on-topic papers and repositories only.
+    - Still open: a narrative can cite a valid key for the wrong item (§9 once cited APR-004 for an idea that APR-004 does not cover). Mentions are checked to exist, not to match. VERITAS's claim checks (Validate) are where this belongs.

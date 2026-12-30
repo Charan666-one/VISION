@@ -187,8 +187,13 @@ async function research(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
         await drop(c, "dropped_irrelevant", v?.relevance_note ?? "not assessed");
         continue;
       }
-      const claims = v.claims.filter((cl) => quoteOccurs(cl.quote, shown.get(c.id)!)).map((cl) => ({ claim: cl.claim, quote: cl.quote.trim(), location: (cl.location ?? c.location).slice(0, 120) }));
-      discardedQuotes += v.claims.length - claims.length;
+      const verified = v.claims.filter((cl) => quoteOccurs(cl.quote, shown.get(c.id)!));
+      discardedQuotes += v.claims.length - verified.length;
+      // One excerpt per distinct passage: two claims resting on the same words share it.
+      const seen = new Set<string>();
+      const claims = verified
+        .filter((cl) => { const k = cl.quote.trim().replace(/\s+/g, " "); if (seen.has(k)) return false; seen.add(k); return true; })
+        .map((cl) => ({ claim: cl.claim, quote: cl.quote.trim(), location: (cl.location ?? c.location).slice(0, 120) }));
       if (!claims.length) await drop(c, "dropped_irrelevant", "relevant, but no quote matched the fetched text");
       else kept.push({ c, claims });
     }

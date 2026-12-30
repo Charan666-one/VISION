@@ -20,6 +20,8 @@ export const ORACLE_SCRIPT: Record<string, (body: string) => unknown> = {
           { claim: "It schedules study around forgetting.", quote: sentence.trim(), location: null },
           // A paraphrase, not in the text: discarded by the quote check.
           { claim: "It doubles exam scores.", quote: "this tool doubles every student's exam score overnight", location: null },
+          // The same passage again for a second claim: stored once.
+          { claim: "It spaces study sessions.", quote: ` ${sentence.trim()} `, location: null },
         ],
       };
     }),

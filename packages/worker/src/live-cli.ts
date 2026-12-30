@@ -1,16 +1,16 @@
 /**
- * Dev command: runs one idea through GENESIS to Checkpoint 1 with the real model, and prints
- * the reconstruction, the questions and the cost. With --confirm it lets VISION assume every
- * answer and confirms Checkpoint 1, which also writes the narratives for §1–§6.
+ * Dev command: runs one idea with the real model through every built engine: GENESIS to
+ * Checkpoint 1, then (letting VISION assume every answer and confirming Checkpoint 1) the
+ * narratives for §1–§6 and Research with COGNITO and ORACLE against the real sources. Prints
+ * what each engine produced, the research log and the cost.
  *
- *   DATABASE_URL=... npx tsx packages/genesis/src/cli.ts "your idea" [--confirm]
+ *   NODE_USE_ENV_PROXY=1 DATABASE_URL=... npx tsx packages/worker/src/live-cli.ts "your idea"
  */
 import {
   answerQuestions,
   costSummary,
   createPool,
   createProject,
-  dbMeter,
   decide,
   drain,
   ensureDevUser,
@@ -22,11 +22,11 @@ import {
   userActor,
   type StoredEntity,
 } from "@vision/core";
-import { DEFAULT_TIERS, ModelGateway } from "@vision/gateway";
-import { ASSUME_MARKER, genesisHandlers, splitQuestion } from "./tasks";
+import { ASSUME_MARKER, splitQuestion } from "@vision/genesis";
+import { engineHandlers } from "./index";
 
 const args = process.argv.slice(2);
-const confirm = args.includes("--confirm");
+const confirm = !args.includes("--no-confirm");
 const idea = args.filter((a) => !a.startsWith("--")).join(" ");
 if (!idea) {
   console.error('usage: tsx packages/genesis/src/cli.ts "your idea" [--confirm]');
@@ -52,8 +52,7 @@ const r = await submitProposal(db, { projectId, writer: "user", producedBy: acto
 });
 if (r.status !== "committed") throw new Error(JSON.stringify(r));
 
-const gw = new ModelGateway({ tiers: DEFAULT_TIERS, meter: dbMeter(db), budgetUsd: 1 });
-const handlers = genesisHandlers(gw);
+const handlers = engineHandlers(db, { budgetUsd: 1 });
 const t0 = Date.now();
 await startWorkflow(db, projectId);
 await drain(db, "cli", handlers);
@@ -63,7 +62,7 @@ show(await getWorkflow(db, projectId));
 const print = (es: StoredEntity[]) => {
   for (const e of es) {
     const p = e.payload;
-    const head = (p.statement ?? p.name ?? p.question ?? p.description ?? p.text ?? "") as string;
+    const head = (p.statement ?? p.name ?? p.skill ?? p.question ?? p.description ?? p.text ?? "") as string;
     console.log(`  [${e.key}] ${e.type} (${e.provenance.kind}, ${e.confidence.level}${e.status === "confirmed" ? ", confirmed" : ""}): ${head.slice(0, 160)}`);
   }
 };
@@ -86,6 +85,17 @@ if (confirm && (await getWorkflow(db, projectId))?.state === "CP1") {
   for (const n of active.filter((e) => e.type === "SectionNarrative").sort((a, b) => (a.payload.section as number) - (b.payload.section as number))) {
     console.log(`\n§${n.payload.section}\n${n.payload.text}`);
   }
+  console.log("\n== Research");
+  print(active.filter((e) => ["Concept", "Prerequisite", "ExistingSolution", "Approach", "Limitation"].includes(e.type)));
+  for (const c of active.filter((e) => e.type === "ResearchCoverage")) console.log(`  [${c.key}] ${c.payload.category}: ${c.payload.status}, ${c.payload.result_count} kept · ${(c.payload.queries as string[]).join(" / ")}${c.payload.failure_note ? ` · ${c.payload.failure_note}` : ""}`);
+  for (const s of active.filter((e) => e.type === "Source")) console.log(`  [${s.key}] ${s.payload.source_type} tier ${s.payload.credibility_tier}: ${s.payload.title} <${s.payload.url}>`);
+  for (const x of active.filter((e) => e.type === "SourceExcerpt")) console.log(`  [${x.key}] (${x.payload.source}) "${String(x.payload.quote).slice(0, 200)}"`);
+  const { rows: log } = await db.query(`SELECT adapter, kind, query, url, outcome, note FROM research_log WHERE project_id = $1 ORDER BY id`, [projectId]);
+  console.log("\n== Research log");
+  for (const l of log) console.log(`  ${l.adapter} ${l.kind} ${l.outcome}${l.query ? ` "${l.query}"` : ""}${l.url ? ` ${l.url}` : ""}${l.note ? ` · ${String(l.note).slice(0, 140)}` : ""}`);
+  const { rows: jobs } = await db.query(`SELECT stage, engine, task, status, error FROM jobs WHERE project_id = $1 ORDER BY created_at`, [projectId]);
+  console.log("\n== Jobs");
+  for (const j of jobs) console.log(`  ${j.stage} ${j.engine}.${j.task}: ${j.status}${j.error ? ` · ${j.error}` : ""}`);
 }
 
 console.log("\n== Cost");
