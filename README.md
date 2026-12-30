@@ -9,7 +9,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 
 ## Status
 
-**Phase 0: planning.** No implementation code yet.
+**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE and GENESIS are built, and the web app runs from a new idea through Checkpoint 1. The other engines are not built yet; a project waits at Research until ORACLE and COGNITO exist.
 
 ## Documents
 
@@ -39,6 +39,8 @@ VISION CORE is being built in TypeScript (D20, D26):
 - [`packages/gateway`](packages/gateway): the Model Gateway (Groq, tiers, retries, rate-limit pacing, budget guard);
 - [`packages/engine-kit`](packages/engine-kit): what every engine shares (slices, house rules, structured calls, proposal building);
 - [`packages/genesis`](packages/genesis): GENESIS, from the idea to Checkpoint 1.
+- [`packages/worker`](packages/worker): the engine worker process that runs queued engine tasks;
+- [`apps/web`](apps/web): the web app (Next.js): My Projects, the idea input, live understanding, Checkpoint 1 and the project overview.
 
 To install and run the tests:
 
@@ -64,4 +66,20 @@ DATABASE_URL=postgres://vision:vision@localhost:5432/vision GROQ_API_KEY=your-ke
 ```
 
 Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1` (Node 22.21 or later), because Node's built-in fetch does not read `HTTPS_PROXY` otherwise. On Groq's free plan a run to Checkpoint 1 takes about four minutes, because of the per-minute token limit, and uses about 9 of the 100 daily requests.
+
+To run the web app with one engine worker (open http://localhost:3000):
+
+```bash
+DATABASE_URL=postgres://vision:vision@localhost:5432/vision GROQ_API_KEY=your-key npm run dev
+```
+
+The worker runs the engines; the web app never calls the model itself. `VISION_BUDGET_USD` sets each project's model budget (default $1.00). The browser test runs the whole Checkpoint 1 flow with a scripted model, so it uses no model requests:
+
+```bash
+npm run build -w @vision/web
+```
+
+```bash
+npm run e2e -w @vision/web
+```
 

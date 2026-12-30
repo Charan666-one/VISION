@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @vision/web",
     "test": "vitest run",
-    "db:migrate": "tsx packages/core/src/db/migrate-cli.ts"
+    "db:migrate": "tsx packages/core/src/db/migrate-cli.ts",
+    "worker": "tsx packages/worker/src/main.ts",
+    "web": "npm run dev -w @vision/web",
+    "dev": "node scripts/dev.mjs"
   },
   "engines": {
     "node": ">=20"

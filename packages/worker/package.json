@@ -1,0 +1,8 @@
+{
+  "name": "@vision/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@vision/core": "0.1.0", "@vision/gateway": "0.1.0", "@vision/genesis": "0.1.0" }
+}

@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.18 · 2026-12-29 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.19 · 2026-12-30 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -873,3 +873,14 @@ The specifications leave these details open. The code settles them as follows, a
 9. **Checkpoint 1 confirm makes the approved reconstruction the confirmed baseline.** Every still-proposed entity in CP1's shown set (Workflow Spec 5.1) is confirmed after the answers are applied. Items outside the shown set, such as NFRs, outcomes and `could`/`wont` requirements, stay `proposed`.
 10. **Re-running a task replaces only its own unconfirmed output.** On a revise or a retry, GENESIS retires what the same prompt produced earlier and is still unconfirmed. Confirmed items and the user's answers are kept and given to the model as fixed.
 11. **Prompts are versioned** (`genesis.intent@3` and so on), and every entity records the prompt version and model that produced it (D10).
+
+### D30 — Implementation details of the web app for Checkpoint 1 *(recorded 2026-12-30, under D26)*
+
+1. **The web app never calls the model.** Next.js server actions and route handlers read and write through VISION CORE only: every change a user makes is a proposal from the user through the five-step pipeline. A separate worker process (`packages/worker`) runs the engine jobs from the queue. `npm run dev` starts both.
+2. **Live progress is a Server-Sent Events stream** per project, read from the workflow events table once a second. The page reloads its server data when an event arrives. There are no progress percentages: each understanding step is done when its real job or progress event says so, and shows its real result (UX spec 9).
+3. **The screen follows the workflow state.** Intake and Clarify show Understanding; Checkpoint 1 waiting shows the perception view with the decision bar; after approval the Project Overview is the default and the approved reconstruction stays readable, and editable by the user, under Understanding without a decision bar.
+4. **User actions at Checkpoint 1:** answer a question, let VISION assume (its stored assumption), or skip; confirm, edit, add or remove an element. An edit is refused if the item changed since it was shown. Removing retires the item as rejected by the user, kept in history. A refused change is explained in plain words with the check that refused it. Clarify (a question about one element) is not shown until it works.
+5. **Only built areas are clickable.** Research, Architecture, Analysis, Evolution, Blueprint and Exports appear in the navigation muted and not clickable until their engines exist. A project waits at Research with its jobs queued and says so; nothing is simulated.
+6. **Single local user** (D20): one built-in developer user owns every project, and each action and stream checks ownership, so sign-in can be added without changing them.
+7. **The browser test** (`apps/web/e2e/checkpoint1.ts`) runs the real web app, worker and database with the scripted test model shared with the GENESIS tests, so it spends no model requests.
+

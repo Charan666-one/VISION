@@ -1,0 +1,241 @@
+/**
+ * Browser test of the GENESIS flow in the web app, from a new idea through Checkpoint 1.
+ * Starts a throwaway PostgreSQL (or uses TEST_DATABASE_URL), an engine worker with the scripted
+ * test model (no real model requests), and the built web app (`npm run build -w @vision/web` first).
+ *
+ *   npx tsx apps/web/e2e/checkpoint1.ts [screenshot-dir]
+ */
+import { spawn, execFileSync, type ChildProcess } from "node:child_process";
+import { mkdtempSync, mkdirSync, chownSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createPool, migrate, type Db } from "@vision/core";
+import type { Transport } from "@vision/gateway";
+import { engineHandlers, runWorker } from "@vision/worker";
+import { fakeModel } from "../../../packages/genesis/test/script";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright") as typeof import("playwright");
+
+const shots = process.argv[2] ?? join(tmpdir(), "vision-e2e-shots");
+mkdirSync(shots, { recursive: true });
+const PORT = 3100 + Math.floor(Math.random() * 400);
+const BASE = `http://localhost:${PORT}`;
+const step = (m: string) => console.log(`· ${m}`);
+const cleanups: (() => Promise<void> | void)[] = [];
+
+async function startPostgres(): Promise<string> {
+  if (process.env.TEST_DATABASE_URL) return process.env.TEST_DATABASE_URL;
+  const bin = "/usr/lib/postgresql/16/bin";
+  const dir = mkdtempSync(join(tmpdir(), "vision-e2e-pg-"));
+  chownSync(dir, Number(execFileSync("id", ["-u", "postgres"]).toString().trim()), 0);
+  const port = 56000 + Math.floor(Math.random() * 400);
+  const as = (cmd: string, args: string[]) => execFileSync("runuser", ["-u", "postgres", "--", cmd, ...args], { stdio: "pipe" });
+  as(`${bin}/initdb`, ["-D", `${dir}/data`, "-A", "trust", "-U", "postgres"]);
+  as(`${bin}/pg_ctl`, ["-D", `${dir}/data`, "-o", `-p ${port} -k ${dir} -c listen_addresses=localhost`, "-l", `${dir}/log`, "-w", "start"]);
+  cleanups.push(() => {
+    as(`${bin}/pg_ctl`, ["-D", `${dir}/data`, "-m", "fast", "stop"]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  as("psql", ["-h", "localhost", "-p", String(port), "-U", "postgres", "-c", "CREATE DATABASE vision_e2e"]);
+  return `postgres://postgres@localhost:${port}/vision_e2e`;
+}
+
+/** The scripted model, slowed down so the live understanding steps can be seen. */
+function slowScripted(ms: number): Transport {
+  const { transport } = fakeModel();
+  return async (url, init) => {
+    await new Promise((r) => setTimeout(r, ms));
+    return transport(url, init);
+  };
+}
+
+async function main() {
+  const url = await startPostgres();
+  const db: Db = createPool(url);
+  cleanups.push(() => db.end());
+  await migrate(db);
+  step("database ready");
+
+  const stopWorker = new AbortController();
+  const worker = runWorker(db, engineHandlers(db, { transport: slowScripted(700) }), { idleMs: 300, signal: stopWorker.signal, log: () => {} });
+  cleanups.push(async () => {
+    stopWorker.abort();
+    await worker;
+  });
+
+  const web: ChildProcess = spawn("npx", ["next", "start", "--port", String(PORT)], {
+    cwd: join(import.meta.dirname, ".."),
+    detached: true, // its own process group, so the server npx starts is stopped too
+    env: { ...process.env, DATABASE_URL: url, NEXT_TELEMETRY_DISABLED: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let webLog = "";
+  web.stdout!.on("data", (d) => (webLog += d));
+  web.stderr!.on("data", (d) => (webLog += d));
+  cleanups.push(() => {
+    try {
+      process.kill(-web.pid!, "SIGTERM");
+    } catch {
+      // already gone
+    }
+  });
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(`${BASE}/projects`)).ok) break;
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  if (web.exitCode !== null) throw new Error(`the web app did not start:\n${webLog}`);
+  step(`web app on ${BASE}`);
+
+  const browser = await chromium.launch();
+  cleanups.push(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1 });
+  const errors: string[] = [];
+  page.on("console", (m: { type(): string; text(): string }) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e: Error) => errors.push(e.message));
+  const shot = (name: string) => page.screenshot({ path: join(shots, `${name}.png`), fullPage: false });
+
+  // My Projects, empty
+  await page.goto(`${BASE}/projects`);
+  await page.getByRole("heading", { name: "Start with an idea" }).waitFor();
+  await shot("01-projects-empty");
+
+  // Stage 1: idea input
+  await page.getByRole("link", { name: "New project" }).click();
+  await page.getByRole("heading", { name: "What are we envisioning?" }).waitFor();
+  const begin = page.getByRole("button", { name: "Begin understanding" });
+  if (!(await begin.isDisabled())) throw new Error("Begin understanding should wait for 20 characters");
+  await page.getByLabel("Your idea").fill("An app that helps university students plan revision from their lecture notes and exam dates. I am building it alone.");
+  await page.getByRole("button", { name: "Add context (optional)" }).click();
+  await page.getByLabel("Team size").fill("1");
+  await shot("02-idea-input");
+  await begin.click();
+  step("idea submitted");
+
+  // Stage 2: live understanding, driven by real job events
+  await page.getByRole("heading", { name: "Understanding your idea" }).waitFor({ timeout: 15000 });
+  await page.getByText("Identifying the project domain").waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes("Problem identified"), null, { timeout: 30000 });
+  await shot("03-understanding");
+  step("understanding steps update live");
+
+  // Stage 3: Checkpoint 1
+  await page.getByText("WAITING FOR YOU · CHECKPOINT 1").waitFor({ timeout: 60000 });
+  await page.getByRole("heading", { name: "Questions for you" }).waitFor();
+  await shot("04-checkpoint1");
+  const questionBoxes = page.getByRole("textbox", { name: /Your answer to OQ-/ });
+  const nQuestions = await questionBoxes.count();
+  if (nQuestions < 2) throw new Error(`expected at least 2 questions, found ${nQuestions}`);
+  step(`checkpoint 1 shows ${nQuestions} questions`);
+
+  // Answer one question, let VISION assume the next
+  const first = questionBoxes.first();
+  const firstId = (await first.getAttribute("id"))!.replace("a-", "");
+  await first.fill("Two hours a day on weekdays.");
+  await page.locator("li", { has: page.locator(`#a-${firstId}`) }).getByRole("button", { name: "Answer", exact: true }).click();
+  await page.getByText("Your answer: Two hours a day on weekdays.").waitFor();
+  await page.getByRole("button", { name: "Let VISION assume" }).first().click();
+  await page.getByText(/VISION will assume:/).first().waitFor();
+  step(`answered ${firstId}; let VISION assume another`);
+
+  // Inspect and edit an objective
+  await page.locator("#objectives").getByRole("button", { name: /OBJ-001/ }).click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByText("OBJ-001").first().waitFor();
+  await inspector.getByText("Provenance").waitFor();
+  await shot("05-inspector");
+  await inspector.getByRole("button", { name: "Edit" }).click();
+  await inspector.getByLabel("Objective").fill("Give each student a realistic daily revision plan they can keep to");
+  await inspector.getByRole("button", { name: "Save" }).click();
+  await page.locator("#objectives").getByText("Give each student a realistic daily revision plan they can keep to").waitFor();
+  await inspector.getByText("Confirmed by you.").waitFor();
+  step("edited OBJ-001; it is now confirmed");
+
+  // Add a requirement under the first feature
+  await page.locator("#features").getByRole("button", { name: "+ Add requirement" }).first().click();
+  await inspector.getByLabel("Requirement").fill("The system shall remind the student the evening before each planned session.");
+  await inspector.getByLabel("Acceptance criteria").fill("A reminder is sent before every planned session.");
+  await inspector.getByRole("button", { name: "Add", exact: true }).click();
+  await page.locator("#features").getByText("The system shall remind the student the evening before each planned session.").waitFor();
+  step("added a requirement");
+
+  // Remove a constraint
+  const constraint = page.locator("#constraints").getByRole("button").filter({ hasText: /CON-\d+/ }).first();
+  const conKey = (await constraint.innerText()).match(/CON-\d+/)![0];
+  await constraint.click();
+  await inspector.getByRole("button", { name: "Remove" }).click();
+  await inspector.getByRole("group", { name: "Confirm removal" }).getByRole("button", { name: "Remove" }).click();
+  await page.locator("#constraints").getByText(conKey).waitFor({ state: "detached" });
+  step(`removed ${conKey}`);
+
+  // A rejected edit explains itself (an empty requirement breaks the schema)
+  await page.locator("#features").getByRole("button", { name: /FR-001/ }).click();
+  await inspector.getByRole("button", { name: "Edit" }).click();
+  await inspector.getByLabel("Requirement").fill("");
+  await inspector.getByRole("button", { name: "Save" }).click();
+  await inspector.getByRole("alert").filter({ hasText: "Not saved" }).waitFor();
+  await inspector.getByRole("button", { name: "Cancel" }).click();
+  step("an invalid edit is refused with a reason");
+
+  // Approve = Checkpoint 1
+  await page.getByRole("region", { name: "Checkpoint 1 decision" }).getByRole("button", { name: "Approve reconstruction" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("heading", { name: "Approve the reconstruction?" }).waitFor();
+  await shot("06-approve-dialog");
+  await dialog.getByRole("button", { name: "Approve reconstruction" }).click();
+
+  // Stage 4: the overview, with the narratives GENESIS writes after approval
+  await page.getByText("Project DNA").waitFor({ timeout: 30000 });
+  await page.getByText("Waiting · engines not built yet").waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes("§6"), null, { timeout: 60000 });
+  await shot("07-overview");
+  step("approved; overview shows sections 1–6 and Research waiting for its engines");
+
+  // The decision and the baseline are in the database
+  const { rows: decisions } = await db.query(`SELECT checkpoint, decision FROM checkpoint_decisions`);
+  if (decisions.length !== 1 || decisions[0].decision !== "confirm") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
+  const { rows: obj } = await db.query(`SELECT status, payload->>'statement' AS s FROM entities WHERE key = 'OBJ-001'`);
+  if (obj[0].status !== "confirmed" || !String(obj[0].s).includes("keep to")) throw new Error("OBJ-001 edit not stored");
+
+  // The approved reconstruction stays readable under Understanding, without the decision bar
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Understanding" }).click();
+  await page.getByText("CHECKPOINT 1 · APPROVED").waitFor();
+  if (await page.getByRole("region", { name: "Checkpoint 1 decision" }).count()) throw new Error("decision bar shown after approval");
+  step("approved reconstruction readable; no decision bar");
+
+  // My Projects lists it; the small-screen perception layout
+  await page.goto(`${BASE}/projects`);
+  await page.getByRole("link", { name: "Revision Planner" }).waitFor();
+  await shot("08-projects");
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  await phone.goto(page.url().replace("/projects", "/projects/new"));
+  await phone.getByRole("heading", { name: "What are we envisioning?" }).waitFor();
+  await phone.screenshot({ path: join(shots, "09-phone-idea.png") });
+
+  const relevant = errors.filter((e) => !/favicon/.test(e));
+  if (relevant.length) throw new Error(`browser errors:\n${relevant.join("\n")}`);
+  if (/Error:|unhandled/i.test(webLog)) throw new Error(`server errors:\n${webLog}`);
+  step(`passed; screenshots in ${shots}`);
+}
+
+let failed = false;
+try {
+  await main();
+} catch (err) {
+  failed = true;
+  console.error(`FAILED: ${(err as Error).message}`);
+} finally {
+  for (const c of cleanups.reverse()) {
+    try {
+      await c();
+    } catch {
+      // best effort
+    }
+  }
+}
+process.exit(failed ? 1 : 0);
