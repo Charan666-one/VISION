@@ -30,6 +30,8 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export class ModelGateway {
   private pace = new Map<string, Pace>();
+  /** Models whose daily allowance is used up, until when (D33): skipped instead of asked again. */
+  private outUntil = new Map<string, { until: number; message: string }>();
   private readonly transport: Transport;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
@@ -54,6 +56,11 @@ export class ModelGateway {
     let attempts = 0;
     const daily: string[] = [];
     for (const model of models) {
+      const out = this.outUntil.get(model.id);
+      if (out && out.until > this.now()) {
+        daily.push(out.message.replace(/about .*$/, `about ${humanMinutes(out.until - this.now())}`));
+        continue;
+      }
       for (let a = 0; a < (this.opts.attemptsPerModel ?? 3); a++) {
         attempts++;
         const r = await this.attempt(c, model, estimate.total);
@@ -121,6 +128,7 @@ export class ModelGateway {
       const wait = retryAfterMs(res.headers, text) ?? 5000;
       // Groq names the window in the message: "tokens per day (TPD)" or "requests per day (RPD)".
       if (/per day|\((?:TPD|RPD)\)/i.test(text)) {
+        this.outUntil.set(model.id, { until: this.now() + wait, message: `${model.id} has used its daily allowance on this account; it frees up in about ${humanMinutes(wait)}` });
         return this.failed(c, model, started, `${model.id} has used its daily allowance on this account; it frees up in about ${humanMinutes(wait)}`, 0, "daily_limit");
       }
       return this.failed(c, model, started, "rate limited", wait);

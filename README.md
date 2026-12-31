@@ -9,7 +9,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 
 ## Status
 
-**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO, ORACLE, VERITAS and QUANTUM are built. The web app runs from a new idea through Checkpoint 1, Research, Validate and the Checkpoint 2 feasibility decision. The other engines are not built yet; after Proceed a project waits at Architect until ATLAS exists.
+**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO, ORACLE, VERITAS, QUANTUM, ATLAS and NEXUS are built. The web app runs from a new idea through Checkpoint 1, Research, Validate, the Checkpoint 2 feasibility decision, the architecture design and the Checkpoint 3 key decisions. HOLO and EVOLVE are not built yet; after Checkpoint 3 a project waits at Evolve until EVOLVE exists.
 
 ## Documents
 
@@ -43,7 +43,9 @@ VISION CORE is being built in TypeScript (D20, D26):
 - [`packages/cognito`](packages/cognito): COGNITO, the concepts, glossary and prerequisites (sections 7 and 8);
 - [`packages/oracle`](packages/oracle): ORACLE, existing solutions, approaches and limitations from retrieved sources only (section 9);
 - [`packages/veritas`](packages/veritas): VERITAS, claim checks, assumption statuses, feasibility findings, differentiation, risks, the verdict (sections 10 to 12);
-- [`packages/quantum`](packages/quantum): QUANTUM, the effort range against available hours and the risk scores (the model gives inputs, code computes);
+- [`packages/quantum`](packages/quantum): QUANTUM, the effort range against available hours, the risk scores, per-component effort, monthly costs and the weighted decision scores (the model gives inputs, code computes);
+- [`packages/atlas`](packages/atlas): ATLAS, components, responsibilities, interfaces, data, technology decisions with options and criteria, infrastructure (sections 13 to 15 and 18 to 21; design only, never code);
+- [`packages/nexus`](packages/nexus): NEXUS, dependencies, data flows and a cycle check (sections 16 and 17);
 - [`packages/worker`](packages/worker): the engine worker process that runs queued engine tasks;
 - [`apps/web`](apps/web): the web app (Next.js): My Projects, the idea input, live understanding, Checkpoint 1 and the project overview.
 

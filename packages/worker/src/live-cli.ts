@@ -103,6 +103,33 @@ if (confirm && (await getWorkflow(db, projectId))?.state === "CP1") {
   const { rows: log } = await db.query(`SELECT adapter, kind, query, url, outcome, note FROM research_log WHERE project_id = $1 ORDER BY id`, [projectId]);
   console.log("\n== Research log");
   for (const l of log) console.log(`  ${l.adapter} ${l.kind} ${l.outcome}${l.query ? ` "${l.query}"` : ""}${l.url ? ` ${l.url}` : ""}${l.note ? ` · ${String(l.note).slice(0, 140)}` : ""}`);
+  // Checkpoint 2: proceed to architecture (the live runner's stand-in for the user), then print the design.
+  if ((await getWorkflow(db, projectId))?.state === "CP2" && !args.includes("--stop-at-cp2")) {
+    await decide(db, projectId, "CP2", { decision: "proceed", actor, shown: [], recommendation: null });
+    await drain(db, "cli", handlers);
+    show(await getWorkflow(db, projectId));
+    active = await listActive(db, projectId);
+    const name = (k: unknown) => { const e = active.find((x) => x.key === k); return e ? `${e.key} ${e.payload.name ?? ""}` : String(k); };
+    console.log("\n== Architecture");
+    for (const c of active.filter((e) => e.type === "Component")) console.log(`  [${c.key}] ${c.payload.kind}${c.payload.is_external ? " (external)" : ""}: ${c.payload.name} · ${String(c.payload.purpose).slice(0, 120)}`);
+    for (const r of active.filter((e) => e.type === "Responsibility")) console.log(`    [${r.key}] ${r.payload.component}: ${String(r.payload.statement).slice(0, 120)}`);
+    for (const i of active.filter((e) => e.type === "Interface")) console.log(`  [${i.key}] ${i.payload.style} ${i.payload.name}: ${name(i.payload.provider)} → ${(i.payload.consumers as string[]).map(name).join(", ")} · ${(i.payload.operations as { name: string }[]).map((o) => o.name).join("; ")}`);
+    for (const d of active.filter((e) => e.type === "DataEntity")) console.log(`  [${d.key}] entity ${d.payload.name}: ${(d.payload.attributes as { name: string }[]).map((a) => a.name).join(", ")}`);
+    for (const d of active.filter((e) => e.type === "DataStore")) console.log(`  [${d.key}] store ${d.payload.kind} ${d.payload.name}: holds ${(d.payload.holds as string[]).join(", ")}`);
+    for (const i of active.filter((e) => e.type === "InfrastructureElement")) console.log(`  [${i.key}] infra ${i.payload.kind} ${i.payload.name}: ${String(i.payload.sizing ?? "").slice(0, 100)}`);
+    for (const d of active.filter((e) => e.type === "Dependency")) console.log(`  [${d.key}] ${name(d.payload.from)} → ${name(d.payload.to)} (${d.payload.kind}, ${d.payload.strength})`);
+    for (const f of active.filter((e) => e.type === "DataFlow")) console.log(`  [${f.key}] flow ${name(f.payload.from)} → ${name(f.payload.to)}${f.payload.sensitive ? " (sensitive)" : ""}: ${String(f.payload.description).slice(0, 100)}`);
+    console.log("\n== Decisions");
+    for (const d of active.filter((e) => e.type === "Decision")) {
+      console.log(`  [${d.key}] ${d.payload.question} · recommended ${name(d.payload.recommended)} · ${d.provenance.basis_note ?? ""}`);
+      for (const c of active.filter((e) => e.type === "Criterion" && e.payload.decision === d.key)) console.log(`    criterion [${c.key}] ${c.payload.name} weight ${c.payload.weight}`);
+      for (const o of d.payload.options as string[]) console.log(`    option ${name(o)}: ${active.filter((e) => e.type === "Score" && e.payload.decision === d.key && e.payload.option === o).map((s) => `${s.payload.criterion}=${s.payload.value}`).join(" ")}`);
+    }
+    console.log("\n== Estimates");
+    for (const e of active.filter((e) => e.type === "Estimate")) console.log(`  [${e.key}] ${e.payload.quantity} ${e.payload.subject}: ${JSON.stringify(e.payload.range)} · ${String(e.payload.notes ?? "").slice(0, 200)}`);
+    for (const q of active.filter((e) => e.type === "OpenQuestion" && e.payload.target_checkpoint === 3)) console.log(`  [${q.key}] CP3 question (${q.payload.raised_by}): ${String(q.payload.question).slice(0, 220)}`);
+    for (const n of active.filter((e) => e.type === "SectionNarrative" && (e.payload.section as number) >= 13).sort((a, b) => (a.payload.section as number) - (b.payload.section as number))) console.log(`\n§${n.payload.section}\n${n.payload.text}`);
+  }
   const { rows: jobs } = await db.query(`SELECT stage, engine, task, status, error FROM jobs WHERE project_id = $1 ORDER BY created_at`, [projectId]);
   console.log("\n== Jobs");
   for (const j of jobs) console.log(`  ${j.stage} ${j.engine}.${j.task}: ${j.status}${j.error ? ` · ${j.error}` : ""}`);

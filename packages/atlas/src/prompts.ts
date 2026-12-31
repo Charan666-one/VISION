@@ -49,7 +49,7 @@ stores (at most 4): name, kind, holds (entity ids), used_by (component keys CMP-
     task: `Task: list the key technology decisions the user must make (at most 6). The first one is the overall architecture style (for example a single web application with a backend, or a mobile app with a backend service); its options use category "other".
 For each decision:
 - question; applies_to: the component or data store keys it concerns;
-- options: 2–4 realistic options (one only if there is genuinely no alternative, then explain in single_option_reason), each with name, category, description, maturity, learning_cost for THIS team, and license if known;
+- options: 2–4 realistic options (one only if there is genuinely no alternative, then say why in the rationale), each with name, category, description, maturity, learning_cost for THIS team, and license if known;
 - criteria: 2–5 criteria for comparing the options (name and description), such as learning cost, fit with the requirements, cost, community and documentation;
 - rationale: the trade-offs between the options for this team, in 2–5 sentences. Do not announce a winner: QUANTUM scores the options and the user decides;
 - constrained_by: constraint keys (CON-…) that limit the choice;

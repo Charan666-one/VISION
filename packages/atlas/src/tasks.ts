@@ -251,11 +251,10 @@ async function technologyAndDecisions(env: Env, ctx: TaskContext): Promise<TaskO
     const ev = [...new Set(d.evidence.map(isResearch).filter((k): k is string => !!k))];
     const excerpts = [...new Set(ev.flatMap((k) => s.byKey.get(k)!.provenance.excerpt_refs))].slice(0, 5);
     const applies = [...new Set(d.applies_to.map(isTarget).filter((k): k is string => !!k))];
-    const single = options.length === 1 ? ` Only one option: ${d.single_option_reason ?? "ATLAS found no realistic alternative."}` : "";
     const dref = refs.add(null);
     ops.push({
       op: "create", temp_ref: dref, type: "Decision",
-      payload: { question: d.question, options, recommended: null, chosen: null, rationale: `${d.rationale}${single}`.slice(0, 1500), status: null, decided_by: null },
+      payload: { question: d.question, options, recommended: null, chosen: null, rationale: d.rationale.slice(0, 1500), status: null, decided_by: null },
       provenance: { kind: excerpts.length ? "evidence" : "inference", excerpt_refs: excerpts, assumption_refs: [], basis_note: `Options and trade-offs by ATLAS${applies.length ? ` for ${applies.join(", ")}` : ""}${ev.length ? `; informed by ${ev.join(", ")}` : ""}.`.slice(0, 300) },
       confidence: { level: "medium", justification: "QUANTUM scores the options; the user decides at Checkpoint 3." },
     });

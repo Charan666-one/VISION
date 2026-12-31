@@ -86,9 +86,10 @@ describe("Architect and MapAndQuantify: ATLAS, NEXUS and QUANTUM", () => {
     expect(tec.filter((t) => t.payload.name === "PostgreSQL")).toHaveLength(1);
     const dec = of("Decision");
     expect(dec).toHaveLength(3);
-    expect(dec[2]!.payload.rationale).toMatch(/Only one option: It is already/);
+    expect(dec[2]!.payload.options).toHaveLength(1);
     expect(links("constrained_by").filter((r) => r.from_key.startsWith("DEC-"))).toHaveLength(1);
     expect(dec[0]!.provenance.kind).toBe("evidence");
+    expect(tec.find((t) => t.payload.name === "Mobile app with a backend")!.payload.category).toBe("other");
 
     // QUANTUM: weights from importance (sum 1), scores, and the recommendation computed in code.
     for (const d of dec) {

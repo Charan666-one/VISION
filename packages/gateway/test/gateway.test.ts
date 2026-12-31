@@ -75,6 +75,14 @@ describe("Model Gateway", () => {
     expect(g.sleeps).toEqual([]);
   });
 
+  it("skips a model that is out for the day until its allowance frees up (D33)", async () => {
+    const g = gateway([{ status: 429, body: { error: { message: "Rate limit reached for model `m` on tokens per day (TPD): Limit 200000, Used 199230, Requested 2815. Please try again in 14m43.44s." } } }, ok({ a: "x" }), ok({ a: "y" })]);
+    await g.gw.call(call);
+    const r = await g.gw.call(call);
+    expect(r.modelId).toBe("openai/gpt-oss-20b");
+    expect(g.sent.map((s) => s.model)).toEqual(["openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-20b"]);
+  });
+
   it("stops with daily_limit when every model of the tier is out for the day", async () => {
     const g = gateway([{ status: 429, body: { error: { message: "Rate limit reached for model `m` on tokens per day (TPD): Limit 200000, Used 199230, Requested 2815. Please try again in 14m43.44s." } } }, { status: 429, body: { error: { message: "Rate limit reached for model `m` on tokens per day (TPD): Limit 200000, Used 199230, Requested 2815. Please try again in 14m43.44s." } } }]);
     await expect(g.gw.call(call)).rejects.toMatchObject({ kind: "daily_limit", message: expect.stringMatching(/daily allowance.*15 minutes/) });

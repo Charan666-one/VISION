@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loose } from "@vision/engine-kit";
 
 /** What NEXUS asks the model for (Engine Contracts 8). Code keeps only known keys (D32). */
 
@@ -10,8 +11,8 @@ export const RelationsOut = z.strictObject({
     .array(z.strictObject({
       from: s(16),
       to: s(16),
-      kind: z.enum(["runtime", "build", "data", "deployment", "knowledge"]),
-      strength: z.enum(["hard", "soft"]),
+      kind: loose(["runtime", "build", "data", "deployment", "knowledge"], "runtime"),
+      strength: loose(["hard", "soft"], "hard"),
       rationale: s(300),
     }))
     .max(24),
