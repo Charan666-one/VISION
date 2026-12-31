@@ -6,6 +6,7 @@ import { Perception, PerceptionIndex } from "@/components/genesis/Perception";
 import { ProjectOverview } from "@/components/overview/ProjectOverview";
 import { ResearchIndex, ResearchView } from "@/components/research/ResearchView";
 import { Feasibility, FeasibilityIndex } from "@/components/validation/Feasibility";
+import { ARCHITECTURE_INDEX, ArchitectureDesign, AreaIndex, DECISIONS_INDEX, KeyDecisions } from "@/components/architecture/Architecture";
 import { currentUser } from "@/lib/server/db";
 import { projectOwner, projectView } from "@/lib/server/views";
 
@@ -27,6 +28,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const name = (view.context?.payload.name as string | null) ?? "New project";
   const atCp1 = w.state === "CP1" && w.status === "waiting";
   const atCp2 = w.state === "CP2" && w.status === "waiting";
+  const atCp3 = w.state === "CP3" && w.status === "waiting";
+  const designed = w.checkpointsDone >= 2;
   const beforeCp1 = w.state === "Intake" || w.state === "Clarify";
   // After Checkpoint 1 the reconstruction stays readable (and editable by you) under Understanding.
   const screen = beforeCp1
@@ -39,13 +42,20 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           ? "research"
           : (requested === "feasibility" || (atCp2 && !requested)) && w.checkpointsDone >= 1
             ? "feasibility"
-            : "overview";
+            : (requested === "decisions" || (atCp3 && !requested)) && designed
+              ? "decisions"
+              : requested === "architecture" && designed
+                ? "architecture"
+                : "overview";
   const stage = { done: w.checkpointsDone, waiting: w.status === "waiting" };
 
   return (
     <AppShell
-      project={{ id, name, stage, current: screen === "overview" ? "overview" : screen === "research" || screen === "feasibility" ? "research" : "understanding", cp1Waiting: atCp1, cp2Waiting: atCp2 }}
-      sectionNav={screen === "perception" ? <PerceptionIndex /> : screen === "research" ? <ResearchIndex /> : screen === "feasibility" ? <FeasibilityIndex /> : undefined}
+      project={{ id, name, stage, current: screen === "overview" ? "overview" : screen === "research" || screen === "feasibility" ? "research" : screen === "decisions" || screen === "architecture" ? "architecture" : "understanding", cp1Waiting: atCp1, cp2Waiting: atCp2, cp3Waiting: atCp3, designed }}
+      sectionNav={
+        screen === "perception" ? <PerceptionIndex /> : screen === "research" ? <ResearchIndex /> : screen === "feasibility" ? <FeasibilityIndex />
+          : screen === "decisions" ? <AreaIndex entries={DECISIONS_INDEX} /> : screen === "architecture" ? <AreaIndex entries={ARCHITECTURE_INDEX} /> : undefined
+      }
     >
       <LiveRefresh projectId={id} />
       {screen === "understanding" && <Understanding view={view} />}
@@ -53,8 +63,30 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {(screen === "research" || screen === "feasibility") && <AreaTabs projectId={id} current={screen} hasVerdict={!!view.validation.verdict || w.state === "Validate"} />}
       {screen === "research" && <ResearchView view={view} />}
       {screen === "feasibility" && <Feasibility view={view} waiting={atCp2} />}
+      {(screen === "decisions" || screen === "architecture") && <ArchitectureTabs projectId={id} current={screen} />}
+      {screen === "decisions" && <KeyDecisions view={view} waiting={atCp3} />}
+      {screen === "architecture" && <ArchitectureDesign view={view} />}
       {screen === "overview" && <ProjectOverview view={view} />}
     </AppShell>
+  );
+}
+
+/** The two views of the Architecture area. */
+function ArchitectureTabs({ projectId, current }: { projectId: string; current: "decisions" | "architecture" }) {
+  const tab = (key: "decisions" | "architecture", label: string) => (
+    <a
+      href={`/projects/${projectId}?view=${key}`}
+      aria-current={current === key ? "page" : undefined}
+      className={`border-b-2 px-1 pb-2 text-[14px] ${current === key ? "border-cyan text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
+    >
+      {label}
+    </a>
+  );
+  return (
+    <nav aria-label="Architecture" className="mx-auto flex w-full max-w-[960px] shrink-0 gap-6 border-b border-line px-6 pt-5">
+      {tab("decisions", "Key decisions · Checkpoint 3")}
+      {tab("architecture", "Architecture")}
+    </nav>
   );
 }
 

@@ -126,6 +126,41 @@ export interface ValidationView {
   decided: { decision: string; at: string; differs: boolean } | null;
 }
 
+export type Range = { low: number; likely: number; high: number; unit: string };
+export type Ref = { key: string; name: string };
+
+export interface DecisionView {
+  key: string;
+  question: string;
+  rationale: string | null;
+  status: string;
+  recommended: string | null;
+  chosen: string | null;
+  decidedBy: string | null;
+  /** QUANTUM's note: the weighted totals and any tie. */
+  scoringNote: string | null;
+  criteria: { key: string; name: string; description: string; weight: number | null }[];
+  options: { key: string; name: string; category: string; description: string; maturity: string; learningCost: string; license: string | null; total: number | null; scores: Record<string, { value: number; justification: string }> }[];
+  constrainedBy: Ref[];
+}
+
+export interface ArchitectureView {
+  runs: EngineRun[];
+  components: { key: string; name: string; kind: string; purpose: string; external: boolean; responsibilities: string[]; implements: Ref[]; hostedOn: Ref[]; effort: Range | null; refines: Ref[] }[];
+  interfaces: { key: string; name: string; style: string; provider: Ref; consumers: Ref[]; operations: { name: string; purpose: string; inputs: string; outputs: string; errors: string | null }[] }[];
+  entities: { key: string; name: string; description: string; attributes: { name: string; type: string; required: boolean; description: string | null }[]; identifier: string[]; associations: { target: Ref; cardinality: string; description: string | null }[] }[];
+  stores: { key: string; name: string; kind: string; holds: Ref[]; usedBy: Ref[]; rationale: string }[];
+  infrastructure: { key: string; name: string; kind: string; description: string; sizing: string | null; hosts: Ref[]; cost: (Range & { notes: string | null }) | null }[];
+  dependencies: { key: string; from: Ref; to: Ref; kind: string; strength: string; rationale: string }[];
+  flows: { key: string; from: Ref; to: Ref; carries: Ref[]; description: string; trigger: string | null; frequency: string | null; sensitive: boolean }[];
+  decisions: DecisionView[];
+  effort: (Range & { expected: number; notes: string | null; key: string }) | null;
+  monthlyCost: (Range & { notes: string | null; key: string }) | null;
+  available: { low: number; likely: number; high: number; weeks: number } | null;
+  questions: { key: string; question: string; raisedBy: string; about: string[]; state: string }[];
+  decided: { decision: string; at: string } | null;
+}
+
 export interface ProjectView {
   id: string;
   title: string;
@@ -140,6 +175,7 @@ export interface ProjectView {
   cost: { usd: number; calls: number };
   research: ResearchView;
   validation: ValidationView;
+  architecture: ArchitectureView;
   /** Engines the current stage is waiting for that this version does not have yet. */
   waitingFor: string[];
 }

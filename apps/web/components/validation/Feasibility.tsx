@@ -408,7 +408,7 @@ function DecisionDialog({ kind, projectId, shown, recommendation, verdict, onClo
         </h2>
         <p className="mt-4 text-[14px] leading-[22px] text-ink-2">
           {kind === "proceed"
-            ? "The validated project becomes the basis for the architecture. ATLAS designs it next; ATLAS is not built yet, so the project will wait there with its jobs queued."
+            ? "The validated project becomes the basis for the architecture. ATLAS designs it next, NEXUS maps how the parts depend on each other and QUANTUM scores the options; Checkpoint 3 then asks you to make the key decisions."
             : "You go back to the reconstruction: GENESIS reconstructs the idea again and you review it at Checkpoint 1. What you confirmed is kept; research and validation run again afterwards."}
         </p>
         {differs && (

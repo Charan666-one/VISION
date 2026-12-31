@@ -210,3 +210,38 @@ export async function decideCp2Action(projectId: string, decision: "proceed" | "
   }
 }
 
+
+/**
+ * Checkpoint 3 · Key decisions (Workflow Spec 5.1): the user's choice for every decision is
+ * written as the user's own fields (chosen, decided_by), then the checkpoint is decided. A choice
+ * equal to QUANTUM's recommendation is recorded as accepted; any other is an override.
+ */
+export async function decideCp3Action(projectId: string, choices: Record<string, string>, shown: string[]): Promise<ActionResult> {
+  try {
+    const user = await own(projectId);
+    const q = db();
+    const decisions = (await listActive(q, projectId)).filter((e) => e.type === "Decision");
+    const missing = decisions.filter((d) => !choices[d.key]);
+    if (missing.length) return { ok: false, error: `Choose an option for ${missing.map((d) => d.key).join(", ")} first.` };
+    const ops: unknown[] = [];
+    let overrides = 0;
+    for (const d of decisions) {
+      const chosen = choices[d.key]!;
+      if (!(d.payload.options as string[]).includes(chosen)) return { ok: false, error: `${chosen} is not an option of ${d.key}.` };
+      const decidedBy = d.payload.recommended ? (chosen === d.payload.recommended ? "accepted_recommendation" : "user_override") : "user_choice";
+      if (decidedBy === "user_override") overrides++;
+      ops.push({ op: "update", id: d.key, base_version: d.version, payload: { ...d.payload, chosen, decided_by: decidedBy }, provenance: d.provenance, confidence: d.confidence });
+    }
+    const r = await asUser(projectId, ops, "checkpoint_decision");
+    if (!r.ok) return r;
+    await decide(q, projectId, "CP3", {
+      decision: "decide", actor: user.actor, shown, recommendation: "decide",
+      details: { choices, overrides },
+    });
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/projects");
+    return { ok: true };
+  } catch (err) {
+    return failure(err);
+  }
+}

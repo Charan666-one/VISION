@@ -4,9 +4,10 @@ import { splitQuestion } from "@vision/genesis";
 import { BUILT_ENGINES } from "@vision/worker";
 import { db } from "./db";
 import { availableHours, pert } from "@vision/engine-kit";
-import type { Check, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
+import type { ArchitectureView, Check, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
 
 /** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
+const ARCH_TYPES = ["Component", "Responsibility", "Interface", "DataEntity", "DataStore", "InfrastructureElement", "TechnologyOption", "Decision", "Criterion", "Score", "Dependency", "DataFlow"];
 const RESEARCH_TYPES = ["FeasibilityFinding", "FeasibilityVerdict", "DifferentiationPoint", "Risk", "Estimate", "Concept", "Prerequisite", "GlossaryTerm", "Source", "SourceExcerpt", "ResearchCoverage", "ExistingSolution", "Approach", "Limitation", "Dataset"];
 
 /** How far through the four checkpoints each workflow state is (D14). */
@@ -156,7 +157,7 @@ export async function projectView(projectId: string): Promise<ProjectView | null
   const order = { affects_verdict: 0, affects_section: 1, informational: 2 } as Record<string, number>;
   questions.sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3) || a.key.localeCompare(b.key, undefined, { numeric: true }));
 
-  const shown = active.filter((e) => !["Idea", "OpenQuestion", "SectionNarrative", "ProjectContext", ...RESEARCH_TYPES].includes(e.type));
+  const shown = active.filter((e) => !["Idea", "OpenQuestion", "SectionNarrative", "ProjectContext", ...RESEARCH_TYPES, ...ARCH_TYPES].includes(e.type));
   const ctx = active.find((e) => e.type === "ProjectContext") ?? null;
   const idea = active.filter((e) => e.type === "Idea").at(-1);
   const narratives: Narrative[] = active
@@ -178,6 +179,7 @@ export async function projectView(projectId: string): Promise<ProjectView | null
     cost: { usd: cost.reduce((s, c) => s + c.cost_usd, 0), calls: cost.reduce((s, c) => s + c.calls, 0) },
     research: await researchView(projectId, active, liveRels, openAbout),
     validation: await validationView(projectId, active, liveRels),
+    architecture: await architectureView(projectId, active, liveRels),
     waitingFor: await waitingFor(projectId, w?.state ?? null),
   };
 }
@@ -249,6 +251,74 @@ async function validationView(projectId: string, active: StoredEntity[], rels: S
     highOverlap: of("ExistingSolution").filter((e) => p(e).overlap === "high").map((e) => ({ key: e.key, name: String(p(e).name) })),
     coverageGaps: of("ResearchCoverage").filter((e) => p(e).status !== "complete").map((e) => ({ category: String(p(e).category), status: String(p(e).status), note: (p(e).failure_note as string | null) ?? null })),
     decided: dec[0] ? { decision: dec[0].decision, at: new Date(dec[0].decided_at).toISOString(), differs: dec[0].differs_from_recommendation === true } : null,
+  };
+}
+
+async function architectureView(projectId: string, active: StoredEntity[], rels: StoredRelation[]): Promise<ArchitectureView> {
+  const byKey = new Map(active.map((e) => [e.key, e]));
+  const of = (t: string) => active.filter((e) => e.type === t).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  const p = (e: StoredEntity) => e.payload as Record<string, unknown>;
+  const ref = (k: unknown): { key: string; name: string } => {
+    const e = byKey.get(String(k));
+    return { key: String(k), name: e ? String(p(e).name ?? p(e).statement ?? p(e).question ?? k) : String(k) };
+  };
+  const out = (from: string, lt: string) => rels.filter((r) => r.from_key === from && r.link_type === lt).map((r) => r.to_key);
+  const into = (to: string, lt: string) => rels.filter((r) => r.to_key === to && r.link_type === lt).map((r) => r.from_key);
+  const estOf = (subject: string, quantity: string) => {
+    const e = of("Estimate").find((x) => p(x).subject === subject && p(x).quantity === quantity);
+    return e ? { ...(p(e).range as { low: number; likely: number; high: number; unit: string }), notes: (p(e).notes as string | null) ?? null, key: e.key } : null;
+  };
+  const ctx = of("ProjectContext")[0];
+  const effort = ctx ? estOf(ctx.key, "effort_hours") : null;
+  const scores = of("Score");
+  const decisions: DecisionView[] = of("Decision").map((d) => {
+    const criteria = of("Criterion").filter((c) => p(c).decision === d.key).map((c) => ({ key: c.key, name: String(p(c).name), description: String(p(c).description), weight: typeof p(c).weight === "number" ? (p(c).weight as number) : null }));
+    const options = ((p(d).options as string[]) ?? []).map((k) => {
+      const t = byKey.get(k);
+      const sc: Record<string, { value: number; justification: string }> = {};
+      for (const s of scores.filter((s) => p(s).decision === d.key && p(s).option === k)) sc[String(p(s).criterion)] = { value: Number(p(s).value), justification: String(p(s).justification) };
+      const weighted = criteria.every((c) => c.weight !== null && sc[c.key]) && criteria.length ? Math.round(criteria.reduce((a, c) => a + c.weight! * sc[c.key]!.value, 0) * 100) / 100 : null;
+      return { key: k, name: t ? String(p(t).name) : k, category: t ? String(p(t).category) : "", description: t ? String(p(t).description) : "", maturity: t ? String(p(t).maturity) : "", learningCost: t ? String(p(t).learning_cost) : "", license: t ? ((p(t).license as string | null) ?? null) : null, total: weighted, scores: sc };
+    });
+    return {
+      key: d.key, question: String(p(d).question), rationale: (p(d).rationale as string | null) ?? null, status: String(p(d).status ?? "open"),
+      recommended: (p(d).recommended as string | null) ?? null, chosen: (p(d).chosen as string | null) ?? null, decidedBy: (p(d).decided_by as string | null) ?? null,
+      scoringNote: d.provenance.basis_note?.startsWith("Weighted totals") ? d.provenance.basis_note : null,
+      criteria, options, constrainedBy: out(d.key, "constrained_by").map(ref),
+    };
+  });
+  const { rows: dec } = await db().query(
+    `SELECT decision, decided_at FROM checkpoint_decisions WHERE project_id = $1 AND checkpoint = 'CP3' ORDER BY decided_at DESC, id DESC LIMIT 1`,
+    [projectId],
+  );
+  const runs = [...(await stageRuns(projectId, "Architect")), ...(await stageRuns(projectId, "MapAndQuantify"))];
+  const ORDER = ["decompose", "interfaces_and_data", "technology_and_decisions", "infrastructure_and_narratives", "relations", "estimates_and_scoring"];
+  runs.sort((a, b) => ORDER.indexOf(a.task) - ORDER.indexOf(b.task));
+  return {
+    runs,
+    components: of("Component").map((c) => ({
+      key: c.key, name: String(p(c).name), kind: String(p(c).kind), purpose: String(p(c).purpose), external: p(c).is_external === true,
+      responsibilities: of("Responsibility").filter((r) => p(r).component === c.key).map((r) => String(p(r).statement)),
+      implements: out(c.key, "implements").map(ref), hostedOn: out(c.key, "hosted_on").map(ref), effort: estOf(c.key, "effort_hours"),
+      refines: into(c.key, "refined_into").map(ref),
+    })),
+    interfaces: of("Interface").map((i) => ({ key: i.key, name: String(p(i).name), style: String(p(i).style), provider: ref(p(i).provider), consumers: ((p(i).consumers as string[]) ?? []).map(ref), operations: p(i).operations as ArchitectureView["interfaces"][number]["operations"] })),
+    entities: of("DataEntity").map((d) => ({
+      key: d.key, name: String(p(d).name), description: String(p(d).description), attributes: p(d).attributes as ArchitectureView["entities"][number]["attributes"], identifier: p(d).identifier as string[],
+      associations: ((p(d).associations as { target: string; cardinality: string; description: string | null }[]) ?? []).map((a) => ({ target: ref(a.target), cardinality: a.cardinality, description: a.description })),
+    })),
+    stores: of("DataStore").map((s) => ({ key: s.key, name: String(p(s).name), kind: String(p(s).kind), holds: ((p(s).holds as string[]) ?? []).map(ref), usedBy: into(s.key, "reads_writes").map(ref), rationale: String(p(s).rationale) })),
+    infrastructure: of("InfrastructureElement").map((i) => ({ key: i.key, name: String(p(i).name), kind: String(p(i).kind), description: String(p(i).description), sizing: (p(i).sizing as string | null) ?? null, hosts: into(i.key, "hosted_on").map(ref), cost: estOf(i.key, "monthly_cost") })),
+    dependencies: of("Dependency").map((d) => ({ key: d.key, from: ref(p(d).from), to: ref(p(d).to), kind: String(p(d).kind), strength: String(p(d).strength), rationale: String(p(d).rationale) })),
+    flows: of("DataFlow").map((f) => ({ key: f.key, from: ref(p(f).from), to: ref(p(f).to), carries: ((p(f).carries as string[]) ?? []).map(ref), description: String(p(f).description), trigger: (p(f).trigger as string | null) ?? null, frequency: (p(f).frequency as string | null) ?? null, sensitive: p(f).sensitive === true })),
+    decisions,
+    effort: effort ? { ...effort, expected: pert(effort) } : null,
+    monthlyCost: ctx ? estOf(ctx.key, "monthly_cost") : null,
+    available: ctx ? availableHours(ctx.payload as never) : null,
+    questions: active
+      .filter((e) => e.type === "OpenQuestion" && p(e).target_checkpoint === 3)
+      .map((e) => ({ key: e.key, question: String(p(e).question), raisedBy: String(p(e).raised_by ?? e.creator), about: (p(e).about as string[]) ?? [], state: String(p(e).state) })),
+    decided: dec[0] ? { decision: dec[0].decision, at: new Date(dec[0].decided_at).toISOString() } : null,
   };
 }
 

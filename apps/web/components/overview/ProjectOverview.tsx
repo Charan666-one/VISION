@@ -8,19 +8,26 @@ const SECTION_TITLE: Record<number, string> = {
   4: "Target users", 5: "Functional requirements", 6: "Non-functional requirements",
   7: "Technical domain explanation", 8: "Knowledge prerequisites", 9: "Existing solution research",
   10: "Differentiation analysis", 11: "Assumptions and constraints", 12: "Technical feasibility assessment",
+  13: "System architecture", 14: "Component decomposition", 15: "Component responsibilities", 16: "Dependency graph",
+  17: "Data-flow diagrams", 18: "Technology evaluation", 19: "Database design", 20: "API and interface specifications",
+  21: "Infrastructure requirements", 22: "Resource and cost estimates",
 };
 const PART: { label: string; sections: number[]; pending: string }[] = [
   { label: "Part I, Understanding", sections: [1, 2, 3, 4, 5, 6], pending: "GENESIS is writing sections 1 to 6." },
   { label: "Part II, Research & Validation", sections: [7, 8, 9, 10, 11, 12], pending: "COGNITO and ORACLE write sections 7 to 9 during Research; VERITAS writes 10 to 12 during Validate." },
+  { label: "Part III, Architecture & Analysis", sections: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22], pending: "ATLAS writes sections 13 to 15 and 18 to 21, NEXUS 16 and 17, and QUANTUM 22, after Checkpoint 2." },
 ];
 const ENGINE_NAME: Record<string, string> = { VERITAS: "VERITAS", QUANTUM: "QUANTUM", NEXUS: "NEXUS", ATLAS: "ATLAS", HOLO: "HOLO", EVOLVE: "EVOLVE" };
 
 /** Engines that run in each stage after Checkpoint 1, and whether they are built yet. */
-const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT")[]; text: string }> = {
+const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT" | "NX" | "EV")[]; text: string }> = {
   Research: { engines: ["OR", "CG"], text: "ORACLE researches existing work while COGNITO maps the knowledge you need." },
   Validate: { engines: ["VR", "QT"], text: "VERITAS validates assumptions, feasibility and differentiation; QUANTUM estimates the effort and scores the risks." },
   CP2: { engines: ["VR", "QT"], text: "Checkpoint 2 is waiting for you: read the verdict and decide whether to proceed." },
   Architect: { engines: ["AT"], text: "ATLAS designs the architecture: components, interfaces, data and technology decisions." },
+  MapAndQuantify: { engines: ["NX", "QT"], text: "NEXUS maps dependencies and data flows; QUANTUM estimates effort and cost and scores the options of each decision." },
+  CP3: { engines: ["AT", "QT"], text: "Checkpoint 3 is waiting for you: review the key decisions and confirm or change them." },
+  Evolve: { engines: ["EV"], text: "EVOLVE looks for improvements and alternative configurations of the design you decided." },
 };
 
 /**
@@ -87,7 +94,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         {next && <p className="mt-3 max-w-[640px] text-[14px] leading-[22px] text-ink-2">{next.text}</p>}
         {notBuilt && (
           <p className="mt-2 max-w-[640px] text-[14px] leading-[22px] text-ink-3">
-            This version of VISION has GENESIS, COGNITO, ORACLE, VERITAS and QUANTUM. The project waits here for {missing.length ? missing.join(" and ") : "the missing engines"}, with its jobs queued, until they are added. Nothing is simulated.
+            This version of VISION has GENESIS, COGNITO, ORACLE, VERITAS, QUANTUM, ATLAS and NEXUS. The project waits here for {missing.length ? missing.join(" and ") : "the missing engines"}, with its jobs queued, until they are added. Nothing is simulated.
           </p>
         )}
         {stopped && !notBuilt && <StageProblem projectId={view.id} status={w.status} reason={w.reason} />}
@@ -95,6 +102,13 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
           <p className="mt-4">
             <a href={`/projects/${view.id}?view=feasibility`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
               {w.state === "CP2" && w.status === "waiting" ? "Open Checkpoint 2 →" : w.state === "Validate" ? "See validation progress →" : "Read the feasibility verdict →"}
+            </a>
+          </p>
+        )}
+        {w.checkpointsDone >= 2 && (
+          <p className="mt-2">
+            <a href={`/projects/${view.id}?view=${w.state === "CP3" && w.status === "waiting" ? "decisions" : "architecture"}`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
+              {w.state === "CP3" && w.status === "waiting" ? "Open Checkpoint 3 →" : w.state === "Architect" || w.state === "MapAndQuantify" ? "See design progress →" : "Read the architecture →"}
             </a>
           </p>
         )}
@@ -107,6 +121,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
       {PART.map((part) => {
         const mine = view.narratives.filter((x) => part.sections.includes(x.section));
         if (part.sections[0] === 7 && mine.length === 0 && w.checkpointsDone === 0) return null;
+        if (part.sections[0] === 13 && mine.length === 0 && w.checkpointsDone < 2) return null;
         return (
           <section key={part.label} aria-label={`Blueprint ${part.label}`} className="pt-8">
             <h2 className="label text-ink-3">Blueprint · {part.label}</h2>
@@ -124,7 +139,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
                   </article>
                 ))}
                 <p className="mt-4 text-[13px] text-ink-3">
-                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : "Proposed by COGNITO and ORACLE. The evidence behind section 9 is under Research."} Tables for these sections come with the blueprint reader.
+                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : part.sections[0] === 7 ? "Proposed by COGNITO, ORACLE and VERITAS. The evidence behind section 9 is under Research." : "Proposed by ATLAS, NEXUS and QUANTUM. The parts, decisions and scores are under Architecture."} Tables for these sections come with the blueprint reader.
                 </p>
               </div>
             )}

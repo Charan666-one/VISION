@@ -18,6 +18,7 @@ import { COGNITO_SCRIPT } from "../../../packages/cognito/test/script";
 import { ORACLE_SCRIPT } from "../../../packages/oracle/test/script";
 import { fakeWeb } from "../../../packages/research/test/fixtures";
 import { VALIDATE_SCRIPT } from "../../../packages/veritas/test/script";
+import { ARCHITECT_SCRIPT } from "../../../packages/atlas/test/script";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
@@ -48,7 +49,7 @@ async function startPostgres(): Promise<string> {
 
 /** The scripted model (all three built engines), slowed down so the live steps can be seen. */
 function slowScripted(ms: number): Transport {
-  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT });
+  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT, ...ARCHITECT_SCRIPT });
   return async (url, init) => {
     await new Promise((r) => setTimeout(r, ms));
     return transport(url, init);
@@ -232,16 +233,56 @@ async function main() {
   await shot("07d-cp2-dialog");
   await dialog2.getByRole("button", { name: "Proceed to architecture" }).click();
   await page.getByText("You decided: Proceeded to architecture").waitFor({ timeout: 30000 });
-  await page.goto(`${page.url().split("?")[0]}?view=overview`);
-  await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
-  await page.getByText(/waits here for ATLAS/).waitFor();
-  await page.waitForFunction(() => document.body.innerText.includes("§12"), null, { timeout: 10000 });
-  await shot("07e-overview-after-cp2");
-  step("proceeded; overview shows sections 1–12 and Architect waiting for ATLAS");
+  step("proceeded to architecture");
 
-  // The decision and the baseline are in the database
-  const { rows: decisions } = await db.query(`SELECT checkpoint, decision FROM checkpoint_decisions ORDER BY decided_at`);
-  if (decisions.map((d) => `${d.checkpoint}:${d.decision}`).join(",") !== "CP1:confirm,CP2:proceed") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
+  // Architect and MapAndQuantify run (scripted); Checkpoint 3 opens
+  const projectUrl = page.url().split("?")[0]!;
+  await page.goto(`${projectUrl}?view=overview`);
+  await page.getByRole("link", { name: "Open Checkpoint 3 →" }).waitFor({ timeout: 240000 });
+  await page.getByRole("link", { name: "Open Checkpoint 3 →" }).click();
+  await page.getByText("Checkpoint 3 · waiting for you").waitFor();
+  await page.getByRole("heading", { name: "What overall architecture style should the system use?" }).waitFor();
+  const cp3 = page.getByRole("region", { name: "Checkpoint 3 decision" });
+  if (!(await cp3.getByRole("button", { name: "Add your own option" }).isDisabled())) throw new Error("Add your own option should be disabled in this version");
+  await cp3.getByText("all as recommended").waitFor();
+  if ((await page.getByText("recommended", { exact: true }).count()) < 3) throw new Error("each decision should show its recommended option");
+  await page.locator("#summary").getByText("Effort to build").waitFor();
+  await page.locator("#cp3-questions").getByText(/Dependency cycle:/).waitFor();
+  await shot("07e-checkpoint3");
+  step("Checkpoint 3 shows decisions with weights, scores, computed totals and the recommendation");
+
+  // Choose SQLite over the recommended PostgreSQL for the database decision
+  await page.getByRole("radio", { name: /SQLite/ }).check();
+  await cp3.getByText("1 differ from the recommendation").waitFor();
+  await cp3.getByRole("button", { name: "Confirm decisions" }).click();
+  const dialog3 = page.getByRole("dialog");
+  await dialog3.getByText(/you chose SQLite over the recommended PostgreSQL/).waitFor();
+  await shot("07f-cp3-dialog");
+  await dialog3.getByRole("button", { name: "Confirm decisions" }).click();
+  await page.getByText("Checkpoint 3 · decided").waitFor({ timeout: 30000 });
+  await page.getByText(/Decided: SQLite \(you chose another option\)/).waitFor();
+
+  // The architecture view
+  await page.getByRole("navigation", { name: "Architecture" }).getByRole("link", { name: "Architecture", exact: true }).click();
+  await page.getByRole("heading", { name: "Architecture", level: 1 }).waitFor();
+  await page.getByText("Planning service", { exact: true }).first().waitFor();
+  if (await page.getByText("Analytics engine").count()) throw new Error("a component serving no requirement is shown");
+  await page.locator("#relations").getByText("sensitive", { exact: true }).waitFor();
+  await shot("07g-architecture");
+  step("decided; architecture lists components, interfaces, data, infrastructure and relations");
+
+  await page.goto(`${projectUrl}?view=overview`);
+  await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
+  await page.getByText(/waits here for EVOLVE/).waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes("§22"), null, { timeout: 10000 });
+  await shot("07h-overview-after-cp3");
+  step("overview shows sections 1–22 and Evolve waiting for EVOLVE");
+
+  // The decisions and the baseline are in the database
+  const { rows: decisions } = await db.query(`SELECT checkpoint, decision, differs_from_recommendation AS d FROM checkpoint_decisions ORDER BY decided_at`);
+  if (decisions.map((d) => `${d.checkpoint}:${d.decision}`).join(",") !== "CP1:confirm,CP2:proceed,CP3:decide") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
+  const { rows: decs } = await db.query(`SELECT e.key, e.payload->>'decided_by' AS by, e.payload->>'status' AS status, t.payload->>'name' AS chosen FROM entities e JOIN entities t ON t.project_id = e.project_id AND t.key = e.payload->>'chosen' WHERE e.type = 'Decision' AND e.status IN ('proposed', 'confirmed') ORDER BY e.key`);
+  if (decs.map((d) => `${d.chosen}/${d.by}/${d.status}`).join(",") !== "Single web app with a backend/accepted_recommendation/decided,SQLite/user_override/decided,PostgreSQL/accepted_recommendation/decided") throw new Error(`unexpected decisions ${JSON.stringify(decs)}`);
   const { rows: obj } = await db.query(`SELECT status, payload->>'statement' AS s FROM entities WHERE key = 'OBJ-001'`);
   if (obj[0].status !== "confirmed" || !String(obj[0].s).includes("keep to")) throw new Error("OBJ-001 edit not stored");
 
