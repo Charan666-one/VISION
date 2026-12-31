@@ -56,26 +56,26 @@ For each decision:
 - evidence: approach or limitation keys (APR-…, LIM-…) that inform the decision.`,
   },
   infra: {
-    version: "atlas.infra@1",
+    version: "atlas.infra@2",
     task: `Task: list the infrastructure the system needs to run (at most 8 elements): hosting, compute, storage, third-party services, CI/CD, monitoring.
 For each: name, kind, description, sizing (a plain note such as "a single small instance is enough for a few hundred users"; no prices), hosts (component keys CMP-… and data store keys DST-… that run on it).
-Prefer free or student tiers and managed services that suit a small team.`,
+Prefer free or student tiers and managed services that suit a small team. Code that runs on the user's own device (a phone or desktop app) needs no element of its own: list only what must be provisioned or bought, and an app store or device platform at most once.`,
   },
   narrativesA: {
-    version: "atlas.narratives_a@1",
+    version: "atlas.narratives_a@2",
     task: `Task: write three blueprint sections as prose for the user's skill level, using only what is listed above:
 - section 13 "System architecture" (150–300 words): the overall shape, the main components and how they work together, where they run;
 - section 14 "Component decomposition" (150–300 words): each component and the requirements it implements;
 - section 15 "Component responsibilities" (120–250 words): what each component is and is not responsible for.
-Mention the keys you draw on. Do not invent components, technologies or numbers. Describe; never write code.`,
+Mention the keys you draw on. Do not invent components, technologies or numbers. Do not name PROJECT VISION, its engines or its checkpoints: write about the project. Describe; never write code.`,
   },
   narrativesB: {
-    version: "atlas.narratives_b@1",
+    version: "atlas.narratives_b@2",
     task: `Task: write four blueprint sections as prose for the user's skill level, using only what is listed above:
-- section 18 "Technology evaluation" (150–300 words): each decision, its options and trade-offs; say that QUANTUM scores them and the user decides at Checkpoint 3;
+- section 18 "Technology evaluation" (150–300 words): each decision, its options and the trade-offs between them; the choice is still open, so recommend nothing and never say an option is chosen;
 - section 19 "Database design" (120–250 words): the data entities, how they relate, and the stores that hold them, described conceptually;
 - section 20 "API and interface specifications" (150–300 words): each interface, who provides and uses it, and what its operations do, in prose;
 - section 21 "Infrastructure requirements" (100–220 words): where the system runs and why.
-Mention the keys you draw on. Do not invent anything not listed. Describe; never write code, SQL or configuration.`,
+Mention the keys you draw on. Do not invent anything not listed. Do not name PROJECT VISION, its engines or its checkpoints: write about the project. Describe; never write code, SQL or configuration.`,
   },
 } as const;

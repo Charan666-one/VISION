@@ -165,7 +165,17 @@ function Decision({ d, chosen, editable, onChoose }: { d: DecisionView; chosen: 
         <h3 id={`${d.key}-q`} className="text-[17px] font-medium leading-6 text-ink">{d.question}</h3>
       </div>
       {d.rationale && <p className="mt-2 max-w-[760px] text-[14px] leading-[22px] text-ink-2">{d.rationale}</p>}
-      {d.constrainedBy.length > 0 && <p className="mt-1 text-[13px] text-ink-3">Constrained by {d.constrainedBy.map((c) => `${c.key} ${c.name}`).join("; ")}</p>}
+      {d.constrainedBy.length > 0 && (
+        <p className="mt-1 text-[13px] text-ink-3">
+          Constrained by{" "}
+          {d.constrainedBy.map((c, i) => (
+            <span key={c.key} title={c.name.replace(/\.$/, "")} className="font-mono text-[12px]">
+              {c.key}
+              {i < d.constrainedBy.length - 1 ? ", " : ""}
+            </span>
+          ))}
+        </p>
+      )}
       <fieldset className="mt-4" disabled={!editable}>
         <legend className="sr-only">Options for {d.key}</legend>
         <div className="overflow-x-auto">

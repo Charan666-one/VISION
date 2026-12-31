@@ -15,7 +15,7 @@ export const RelationsOut = z.strictObject({
       strength: loose(["hard", "soft"], "hard"),
       rationale: s(300),
     }))
-    .max(24),
+    .max(40),
   flows: z
     .array(z.strictObject({
       from: s(16),
@@ -26,7 +26,7 @@ export const RelationsOut = z.strictObject({
       frequency: s(80).nullable(),
       sensitive: z.boolean(),
     }))
-    .max(16),
+    .max(30),
 });
 
 export const NarrativesOut = z.strictObject({

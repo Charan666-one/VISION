@@ -315,8 +315,13 @@ async function estimatesAndScoring(gw: ModelGateway, today: () => Date, ctx: Tas
     return `[${x.key}] ${p(x).quantity} for ${p(x).subject}: ${r.low}–${r.likely}–${r.high} ${r.unit}. ${String(p(x).notes ?? "").slice(0, 200)}`;
   });
   const asmLines = slice.ofType("Assumption").filter((a) => a.creator === "QUANTUM").map((a) => `[${a.key}] ${p(a).statement}`);
+  const cap2 = availableHours(cx, today());
+  const effortNow = slice.ofType("Estimate").find((x) => p(x).subject === cxE.key && p(x).quantity === "effort_hours");
+  const er = effortNow ? (p(effortNow).range as Range) : null;
+  const capacity = !er ? "Capacity: no whole-project effort estimate." : !cap2 ? `Capacity: expected effort ${pert(er)} h (range ${er.low}–${er.high} h); the available time is unknown (no deadline or hours per week given).`
+    : `Capacity: expected effort ${pert(er)} h (range ${er.low}–${er.high} h) against ${cap2.low}–${cap2.high} h available over ${cap2.weeks} weeks: ${er.low > cap2.high ? `the effort exceeds the available time, about ${Math.round((pert(er) / Math.max(cap2.likely, 1)) * 10) / 10} times what is available` : er.high <= cap2.low ? "the available time covers the effort" : "the available time covers part of the range; it is tight"}.`;
   const nr = await call("F", "quantum_narrative", NarrativeOut,
-    [projectContextBlock(cx), `Estimates:\n${estLines.join("\n")}`, `Assumptions:\n${asmLines.join("\n") || "none"}`, `Decisions (weights and recommendations computed by code):\n${decisionLines(slice).join("\n")}`, PROMPTS.narrative.task].join("\n\n"),
+    [projectContextBlock(cx), capacity, `Estimates:\n${estLines.join("\n")}`, `Assumptions:\n${asmLines.join("\n") || "none"}`, `Decisions (weights and recommendations computed by code):\n${decisionLines(slice).join("\n")}`, PROMPTS.narrative.task].join("\n\n"),
     1800, PROMPTS.narrative.version);
   const keys = new Set(slice.entities.map((x) => x.key));
   const payload = { section: 22, text: normalizeKeys(nr.data.text), mentions: [...new Set(nr.data.mentions.map((k) => normalizeKeys(k.trim())))].filter((k) => keys.has(k)), not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };

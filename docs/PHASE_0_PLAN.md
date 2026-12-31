@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.21 · 2026-12-30 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.22 · 2026-12-31 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -943,3 +943,52 @@ The specifications leave these details open. The code settles them as follows, a
    - Risks were scored 4 to 20, with the skill and schedule risks at 20.
    - **The claim check caught four unsupported ORACLE claims**, including the wrong APR citation noted in D31.
    - Two faults were fixed after the run: the reasoning named a response field ("time_finding effect = blocker"), fixed in `veritas.verdict@2`; and a risk cited a temporary label ("F4") from the prompt. A fresh run to confirm the fixes was stopped by the daily token limit and is still to do.
+
+### D33 — Implementation details of ATLAS, NEXUS, QUANTUM's analysis and Checkpoint 3 *(recorded 2026-12-31, under D26)*
+
+1. **Architect runs as four ATLAS tasks in order:** decompose; interfaces and data; technology and decisions; infrastructure and sections 13 to 15 and 18 to 21. Each task makes one or two model calls sized for the free plan's 8,000 tokens per minute. The stage exits through gates G1, G2, G3 (acknowledgeable) and G22.
+   - Decompose drops a component the team builds that implements no requirement. A follow-up call assigns any must or should requirement left uncovered (G1).
+   - A technology option named in two decisions is stored once.
+   - ATLAS never recommends: `recommended` is QUANTUM's field. The first decision is always the overall architecture style.
+   - References can now be dotted paths into lists of objects (a data entity's `associations.target`), so nested references are checked and stored like any other.
+2. **MapAndQuantify:** NEXUS, then QUANTUM. Gates G4, G6, G7 and G8. G5 waits for the roadmap (Finalize).
+   - NEXUS maps dependencies (component to component or infrastructure) and data flows, and writes sections 16 and 17.
+   - A deterministic check finds cycles among hard runtime dependencies. A cycle becomes an open question for Checkpoint 3. NEXUS never changes the design; the ATLAS repair task is not built.
+   - NEXUS proposes no dependency on a technology option, because none is decided before Checkpoint 3 (`uses_technology` comes after the decisions).
+3. **The model proposes inputs; code computes results (QUANTUM):**
+   - Three-point build hours per component, and monthly cost per infrastructure element, each labelled as evidence or assumption.
+   - The whole-project effort is the sum of the component ranges plus learning hours. It updates the Validate estimate in place unless the user edited it.
+   - Monthly cost is the sum of the element ranges.
+   - Criterion weights come from 1–5 importance values, normalised to sum to 1 (G7).
+   - Scores are 0–10. Weighted totals and the recommendation (the highest total) are computed in code. A tie is reported, not broken silently.
+   - Decisions are scored in batches of at most about 24 cells per call.
+4. **Robust answers on the fallback model:** model-facing enums in ATLAS and NEXUS are plain strings with the allowed values as a hint. Code maps them onto the list (`loose()` in engine-kit, and technology categories by meaning), so a close variant no longer fails at the provider. The single-option reason moved into the rationale. List caps stay generous and code trims (as in D32).
+5. **The gateway remembers a model that is out for the day** until its allowance frees up, instead of asking it again on every retry.
+6. **Checkpoint 3 in the web app** (Workflow Spec 5.1):
+   - Key decisions: each decision with its options, criteria and weights, the scores (justifications one click away), computed totals and the recommended option pre-selected.
+   - The user can choose another option. Overrides are named in the confirm dialog and recorded (`decided_by` = accepted_recommendation, user_override or user_choice), then Checkpoint 3 is decided.
+   - "Add your own option" is shown disabled with the reason: it needs ATLAS to describe the option and a Refresh, neither of which is built.
+   - The architecture view lists components, interfaces, data entities and stores, infrastructure with costs, dependencies and data flows, summary first.
+   - After Checkpoint 3 the project waits at Evolve for EVOLVE.
+7. **Narratives must not misstate computed results.** The §22 call gets a "Capacity" line computed in code (effort against available time, with the ratio) and is told that every decision is still open. All narrative prompts now forbid naming VISION's engines or checkpoints.
+8. **Not built yet:**
+   - adding the user's own option and the Refresh path;
+   - the ATLAS cycle-repair task;
+   - `uses_technology` links after decisions;
+   - the ML pack (model options, metrics);
+   - work packages, the roadmap and G5 (Finalize);
+   - answering Checkpoint 3 questions in the web app.
+9. **Measured on a live run** (the revision-planner idea, deadline 2027-03-01, 6–10 hours a week, one person), from idea to Checkpoint 3:
+   - About 28 minutes of model time over two runs, 125,600 tokens and $0.044. 40 of 70 calls succeeded; most failures came before the fixes in points 4 and 5.
+   - **Validate ran cleanly this time, confirming the D32 fixes.** Verdict "reconsider".
+   - **The larger model ran out of its daily allowance partway through Architect**, so everything after that ran on the smaller model. The smaller model broke the strict ATLAS schemas (a cardinality variant, technology categories, a missing field), and the stage failed. That led to points 4 and 5. After the fixes the resumed run reached Checkpoint 3 in about 5 minutes, all on the smaller model.
+   - The design: 8 components (2 external), 25 responsibilities, 8 interfaces, 8 data entities in 3 stores, 6 key decisions with computed recommendations (for example React Native 7.29 against Flutter 7.0), 19 dependencies, 12 data flows (6 sensitive), and effort 267–506 hours against 52–87 available.
+   - **Faults found:**
+     - §22 said the available time "comfortably" covered the effort, and that an option "is chosen";
+     - §18 described VISION's own process;
+     - NEXUS made components depend on undecided technology options;
+     - infrastructure was split into a "compute" element for each on-device component;
+     - the architecture-style decision had only one option.
+   - The first four are fixed in prompts and code (`quantum.narrative@2`, `atlas.narratives_a@2`, `atlas.narratives_b@2`, `nexus.relations@2`, `atlas.infra@2`), but are not yet confirmed on a live run.
+   - One project to Checkpoint 3 needs about 125,000 tokens, which is more than half the larger model's daily allowance. Choosing a paid Groq plan (open since D18) is now the main blocker for anyone else trying VISION.
+

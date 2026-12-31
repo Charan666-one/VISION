@@ -100,7 +100,6 @@ export function findCycles(edges: readonly { from: string; to: string }[]): stri
 async function relations(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   let s = await buildSlice(ctx.db, ctx.job.project_id, READS);
   const ctxView = (s.ofType("ProjectContext")[0]?.payload ?? null) as ProjectContextView | null;
-  const techs = s.ofType("TechnologyOption").map((t) => `[${t.key}] ${p(t).name} (${p(t).category}; an option under decision)`);
   const user = [
     projectContextBlock(ctxView),
     `Components:\n${componentLines(s).join("\n")}`,
@@ -108,13 +107,13 @@ async function relations(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
     `Interfaces:\n${interfaceLines(s, false).join("\n") || "none"}`,
     `Data:\n${dataLines(s).join("\n") || "none"}`,
     `Infrastructure:\n${infrastructureLines(s).join("\n") || "none"}`,
-    `Technology options:\n${techs.join("\n") || "none"}`,
     PROMPTS.relations.task,
   ].join("\n\n");
   const r = await call(env, ctx, "R", "nexus_relations", RelationsOut, user, 2800, PROMPTS.relations.version);
 
   const isFrom = known(s, ["Component"]);
-  const isTo = known(s, ["Component", "InfrastructureElement", "TechnologyOption"]);
+  // Technology options are still undecided at this stage: no dependency on them before Checkpoint 3.
+  const isTo = known(s, ["Component", "InfrastructureElement"]);
   const isEnd = known(s, ["Component", "DataStore", "UserPersona"]);
   const isData = known(s, ["DataEntity"]);
   const ops: Op[] = s.entities
@@ -124,7 +123,7 @@ async function relations(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const seen = new Set<string>();
   const deps: { from: string; to: string; kind: string; strength: string; ref: string }[] = [];
   let n = 1;
-  for (const d of r.data.dependencies) {
+  for (const d of r.data.dependencies.slice(0, 30)) {
     const from = isFrom(d.from);
     const to = isTo(d.to);
     const id = `${from}>${to}>${d.kind}`;
@@ -138,7 +137,7 @@ async function relations(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   }
   let flows = 0;
   let sensitive = 0;
-  for (const f of r.data.flows) {
+  for (const f of r.data.flows.slice(0, 20)) {
     const from = isEnd(f.from);
     const to = isEnd(f.to);
     if (!from || !to || from === to) continue;

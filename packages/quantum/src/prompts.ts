@@ -42,7 +42,7 @@ Do not add numbers up: code computes the totals.`,
 Do not compute totals or name a winner: code does.`,
   },
   narrative: {
-    version: "quantum.narrative@1",
-    task: `Task: write blueprint section 22 "Resource and cost estimates" (150–300 words) as prose for the user's skill level, using only the numbers listed above: the effort per component and in total against the available hours, the monthly running cost, the main assumptions behind them, and how the options of each decision scored. Always give ranges, never a single number. Mention the keys you draw on (CMP-…, INF-…, EST-…, DEC-…, ASM-…).`,
+    version: "quantum.narrative@2",
+    task: `Task: write blueprint section 22 "Resource and cost estimates" (150–300 words) as prose for the user's skill level, using only the numbers listed above: the effort per component and in total against the available hours, the monthly running cost, the main assumptions behind them, and how the options of each decision scored. State the effort against the available time exactly as the "Capacity" line says; do not redo the arithmetic. Every decision is still open: name the recommended option as a recommendation, never as chosen. Do not name PROJECT VISION, its engines or its checkpoints. Always give ranges, never a single number. Mention the keys you draw on (CMP-…, INF-…, EST-…, DEC-…, ASM-…).`,
   },
 } as const;
