@@ -1,6 +1,6 @@
 # PROJECT VISION — Project Model Specification
 
-> **Status:** ✅ Approved · v1.2 · 2026-12-29. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22); v1.2 adds correction E13 from [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) (D25).
+> **Status:** ✅ Approved · v1.3 · 2026-12-31. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22); v1.2 adds correction E13 from [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) (D25); v1.3 adds correction E15 for EVOLVE's proposals (D34, approved by D35).
 > **Change control:** any change to entities, fields, link types or gates needs a new decision record in the Phase 0 Plan.
 > **Phase 0 deliverable:** P0-2. Exit criterion: *every one of the 28 blueprint sections traces to entities* (Section 10).
 > **Builds on:** D1–D16 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md) and the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4 and 6).
@@ -274,9 +274,9 @@ These are edges that need their own attributes and provenance, so they are full 
 
 | Entity | Key | Writer | Card. | Payload fields |
 |---|---|---|---|---|
-| **ArchitectureVariant** | VAR | EVOLVE (designed with ATLAS) | 0..n | `name: string(100)`, `description: text(1500)`, `draft_branch: string(60)`, `tradeoffs: list<string(300)>`, `decision_state: enum{proposed, adopted, rejected, deferred}`, `changes: list<{kind: enum{choose, remove, change, add}, …}>[1..12]` (E15, proposed) |
-| **Enhancement** | ENH | EVOLVE | 0..n | `title: string(120)`, `description: text(1000)`, `category: enum{feature, scalability, ux, reliability, security, learning}`, `scope: enum{must_for_deadline, stretch, future_work}`, `decision_state: enum{proposed, adopted, rejected, deferred}`, `draft_branch: string(60)?`, `touches: list<ref<any>>`, `effort_hours: Range<hours>` (E15, proposed) |
-| **ImpactReport** | IMR | system (Impact Engine) + EVOLVE (summary text) | one per Variant or Enhancement evaluated | `subject: ref<ArchitectureVariant\|Enhancement>`, `affected: list<ref<any>>`, `effort_delta: Range<hours>?`, `cost_delta: Range<currency>?`, `risk_changes: list<{risk: ref<Risk>?, change: string(300)}>`, `summary: text(1000)`, `score_changes: list<{decision, from, to, from_total, to_total}>`, `basis_note: string(600)` (E15, proposed) |
+| **ArchitectureVariant** | VAR | EVOLVE (designed with ATLAS) | 0..n | `name: string(100)`, `description: text(1500)`, `draft_branch: string(60)`, `tradeoffs: list<string(300)>`, `decision_state: enum{proposed, adopted, rejected, deferred}`, `changes: list<{kind: enum{choose, remove, change, add}, …}>[1..12]` (E15) |
+| **Enhancement** | ENH | EVOLVE | 0..n | `title: string(120)`, `description: text(1000)`, `category: enum{feature, scalability, ux, reliability, security, learning}`, `scope: enum{must_for_deadline, stretch, future_work}`, `decision_state: enum{proposed, adopted, rejected, deferred}`, `draft_branch: string(60)?`, `touches: list<ref<any>>`, `effort_hours: Range<hours>` (E15) |
+| **ImpactReport** | IMR | system (Impact Engine) + EVOLVE (summary text) | one per Variant or Enhancement evaluated | `subject: ref<ArchitectureVariant\|Enhancement>`, `affected: list<ref<any>>`, `effort_delta: Range<hours>?`, `cost_delta: Range<currency>?`, `risk_changes: list<{risk: ref<Risk>?, change: string(300)}>`, `summary: text(1000)`, `score_changes: list<{decision, from, to, from_total, to_total}>`, `basis_note: string(600)` (E15) |
 
 ### 5.10 Plan (NEXUS, QUANTUM)
 
@@ -578,9 +578,13 @@ Also clarified: CheckpointDecision is **not** an entity. It is the decision log 
 
 Corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2.2 are applied above: field-level ownership for Decision, Criterion, Metric and Risk; single owners for ExperimentPlan, TestStrategyItem and §1; creator ownership for Assumption, Limitation and Dataset; evidence required for learning-resource links; and routing for engine-addressed OpenQuestions. The resolved write-ownership matrix is in the engine contracts, Section 2.3.
 
-### 14.5 Proposed correction E15 (D34, awaiting approval)
+### 14.4 Changes in v1.2 (D25)
 
-Draft branches are not stored yet (every read and write is on main), so EVOLVE's proposals carry what they would change:
+**E13:** ResearchCoverage gains `status` (complete, partial, failed) and `failure_note`, so "a source was unavailable" is never confused with "nothing exists". Gate G12 passes only when every category's coverage is `complete` or `partial`, or when the user chose at Checkpoint 2 to continue with a `failed` category; that choice is recorded in the decision log ([`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) Section 7.1).
+
+### 14.5 Changes in v1.3 (D34, D35)
+
+**E15**, approved by D35. Draft branches are not stored yet (every read and write is on main), so EVOLVE's proposals carry what they would change:
 
 - **ArchitectureVariant** gains `changes`: a list of `choose` (a decision and one of its own options, at least one per variant), `remove` (a component), `change` (a component and how) and `add` (a new component with EVOLVE's effort estimate). `draft_branch` only names the variant. Adopting it (Merge, not built) turns the list into one changeset on main.
 - **Enhancement** gains `touches` (the existing parts it changes) and `effort_hours` (EVOLVE's estimate, always labelled as such), so CORE can compute its impact.
@@ -588,7 +592,3 @@ Draft branches are not stored yet (every read and write is on main), so EVOLVE's
 - `decision_state` on both proposals is owned by the **user** (adopt, reject or defer at Checkpoint 4); EVOLVE creates every proposal as `proposed`.
 
 When draft branches exist, `changes` can be replaced by entities on the branch without changing what the user sees.
-
-### 14.4 Changes in v1.2 (D25)
-
-**E13:** ResearchCoverage gains `status` (complete, partial, failed) and `failure_note`, so "a source was unavailable" is never confused with "nothing exists". Gate G12 passes only when every category's coverage is `complete` or `partial`, or when the user chose at Checkpoint 2 to continue with a `failed` category; that choice is recorded in the decision log ([`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) Section 7.1).

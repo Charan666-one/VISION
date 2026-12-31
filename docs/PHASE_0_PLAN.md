@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.23 · 2026-12-31 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.24 · 2026-12-31 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -992,19 +992,19 @@ The specifications leave these details open. The code settles them as follows, a
    - The first four are fixed in prompts and code (`quantum.narrative@2`, `atlas.narratives_a@2`, `atlas.narratives_b@2`, `nexus.relations@2`, `atlas.infra@2`), but are not yet confirmed on a live run.
    - One project to Checkpoint 3 needs about 125,000 tokens, which is more than half the larger model's daily allowance. Choosing a paid Groq plan (open since D18) is now the main blocker for anyone else trying VISION.
 
-### D34 — Implementation details of EVOLVE, CORE's impact reports, HOLO's diagrams and Checkpoint 4 *(recorded 2026-12-31, under D26; E15 awaits approval)*
+### D34 — Implementation details of EVOLVE, CORE's impact reports, HOLO's diagrams and Checkpoint 4 *(recorded 2026-12-31, under D26; E15 approved by D35)*
 
 1. **HOLO's diagrams are deterministic code** (`packages/holo`, Engine Contracts 11). From the Project Model it builds four diagram specifications: system architecture, dependency graph, data flows and data model.
    - Every node and edge maps to an entity key. The same specification gives the Mermaid text and a table with the same rows (D9), so the diagram and its accessible version cannot disagree.
    - Edges between the same two parts merge. More than two personas are drawn as one "Users" node. A diagram over 40 nodes splits by group, with an overview.
    - Labels are escaped, and the browser renders Mermaid in strict mode. Mermaid loads only when a diagram is shown.
    - The Render stage (HTML, PDF, DOCX, Markdown documents) is not built; it follows Finalize.
-2. **Proposed correction E15 (Project Model Spec 14.5):** draft branches are not stored yet, so a variant keeps its changes as a structured list.
+2. **Correction E15 (Project Model Spec 14.5, approved by D35):** draft branches are not stored yet, so a variant keeps its changes as a structured list.
    - The list holds `choose` (one of the decision's own options), `remove`, `change` and `add` (with EVOLVE's effort estimate). Nothing touches the main design until Merge.
    - An enhancement names the parts it `touches` and carries EVOLVE's `effort_hours`.
    - An impact report keeps its `score_changes` and a `basis_note`.
    - The user owns `decision_state`.
-   - Recorded in the spec as proposed, so the spec-agreement test keeps code and spec together.
+   - Recorded in the spec, so the spec-agreement test keeps code and spec together.
 3. **EVOLVE in the Evolve stage** (Engine Contracts 10):
    - **The alternative architecture is one R-tier call.** Code keeps only valid changes and requires at least one decision to choose a different option. Without one, the task fails, because it would not be an alternative architecture.
    - **Enhancements are one R-tier call, three to six of them.** Duplicates and unknown keys are dropped. When the effort already exceeds the time available, must-for-deadline is demoted to stretch. QUANTUM's per-component estimates are given for scale.
@@ -1028,3 +1028,13 @@ The specifications leave these details open. The code settles them as follows, a
    - **Faults in the model's text, fixed in prompts and code:** §24 named a database that was never chosen; §25 put stretch items under "for the deadline"; a summary called a listed score change "not available"; and on the fallback model, enhancement estimates were larger than the components they change (dark mode at 80–160 h).
    - **What was verified live:** the §24 and §25 fixes. The summary wording and the estimate calibration were not confirmed, because the larger model's daily allowance was used up.
 8. **Not built yet:** Merge and Refresh (adopting a proposal); draft-branch storage; cost deltas; Finalize (roadmap, final gates, §26–§28); HOLO's documents.
+
+### D35 — Correction E15 approved *(decided 2026-12-31)*
+
+The user approved correction E15 (D34 item 2). The Project Model spec moves to v1.3:
+- an architecture variant keeps its changes as a structured list until Merge;
+- an enhancement names the parts it touches and carries EVOLVE's effort estimate;
+- an impact report keeps its score changes and how they were computed;
+- the user owns each proposal's decision state.
+
+Nothing in the code changes; it already follows E15. When draft branches are stored, the list can move onto the branch without changing what the user sees.

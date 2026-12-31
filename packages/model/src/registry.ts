@@ -7,7 +7,7 @@ import * as A from "./payloads/architecture";
 import * as EV from "./payloads/evolve";
 
 /**
- * The entity type registry: every type of Project Model Spec v1.2 (Sections 5–6), with its key
+ * The entity type registry: every type of Project Model Spec v1.3 (Sections 5–6), with its key
  * prefix and its write ownership exactly as resolved in Engine Contracts Section 2.3.
  *
  * A type whose `payload` is null is registered (so ownership and links are complete) but its

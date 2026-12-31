@@ -3,7 +3,7 @@ import { opt, range, ref, str, txt } from "../primitives";
 
 /**
  * Payload schemas for EVOLVE's proposals and CORE's impact reports (Project Model Spec 5.9,
- * Engine Contracts 10), with proposed correction E15 (D34):
+ * Engine Contracts 10), with correction E15 (D34, approved by D35):
  *
  * - Draft branches are not in the store yet, so a variant's design changes are kept as a
  *   structured `changes` list on the variant. Nothing is written to the main design; adopting a
