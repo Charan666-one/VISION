@@ -160,7 +160,7 @@ Every entity type has exactly one owner per field. "Creates" means the creator a
 | CRT | ATLAS | QUANTUM: `weight` |
 | SCR, EST | QUANTUM | — |
 | DEP, DFL, MLS, WP | NEXUS | — |
-| VAR, ENH | EVOLVE | — |
+| VAR, ENH | EVOLVE | user: `decision_state` (E15, proposed) |
 | IMR | CORE (Impact Engine: computed fields) | EVOLVE: `summary` |
 | OQ | any engine, user, CORE (R4) | CORE and user: `state`, `resolution` |
 | NAR | the section's owner (plan Section 5) | — |
