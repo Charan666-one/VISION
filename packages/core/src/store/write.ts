@@ -1,5 +1,6 @@
 import {
   REGISTRY,
+  refValues,
   TEMP_REF_PATTERN,
   type Confidence,
   type EntityStatus,
@@ -146,8 +147,7 @@ export async function syncRefRelations(
   );
   const edges: [string, string][] = [];
   for (const rf of REGISTRY[entity.type].refFields) {
-    const v = entity.payload[rf.field];
-    for (const key of Array.isArray(v) ? v : v ? [v] : []) edges.push([`ref:${rf.field}`, key as string]);
+    for (const key of refValues(entity.payload, rf.field)) edges.push([`ref:${rf.field}`, key]);
   }
   for (const key of entity.provenance.excerpt_refs) edges.push(["evidenced_by", key]);
   for (const key of entity.provenance.assumption_refs) edges.push(["ref:assumption_refs", key]);

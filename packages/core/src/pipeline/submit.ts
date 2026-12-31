@@ -10,6 +10,7 @@ import {
   checkLink,
   editableFields,
   isEngine,
+  refValues,
   reservedOnCreate,
   type EntityTypeName,
   type Operation,
@@ -335,8 +336,7 @@ class Run {
         const type = op.op === "create" ? op.type : this.byKey.get(op.id)!.type;
         const payload = this.payloads.get(i)!;
         for (const rf of REGISTRY[type].refFields) {
-          const v = payload[rf.field];
-          for (const ref of Array.isArray(v) ? v : v ? [v] : []) checkRef(i, ref as string, rf.targets, `${type}.${rf.field}`);
+          for (const ref of refValues(payload, rf.field)) checkRef(i, ref, rf.targets, `${type}.${rf.field}`);
         }
         if (op.op !== "suggest") {
           for (const r of op.provenance.assumption_refs) checkRef(i, r, ["Assumption"], "provenance.assumption_refs");

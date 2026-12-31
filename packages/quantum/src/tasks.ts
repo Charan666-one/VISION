@@ -2,6 +2,10 @@ import type { HandlerRegistry, StoredEntity, TaskContext, TaskOutcome } from "@v
 import {
   availableHours,
   buildSlice,
+  componentLines,
+  decisionLines,
+  infrastructureLines,
+  narrativeOp,
   callStructured,
   describeRejection,
   fail,
@@ -20,7 +24,7 @@ import {
 import type { ModelGateway } from "@vision/gateway";
 import type { EntityTypeName } from "@vision/model";
 import { PROMPTS, QUANTUM_VERSION, SYSTEM } from "./prompts";
-import { ValidateOut } from "./schemas";
+import { EstimatesOut, NarrativeOut, ScoresOut, ValidateOut } from "./schemas";
 
 /**
  * QUANTUM's Validate task (Engine Contracts 9, E6): a whole-project effort range and the risk
@@ -125,7 +129,208 @@ async function validate(gw: ModelGateway, today: () => Date, ctx: TaskContext): 
   return ok;
 }
 
+// ---------- MapAndQuantify: full estimates and decision scoring ----------
+
+const MQ_READS: readonly EntityTypeName[] = [
+  "ProjectContext", "TeamMember", "NonFunctionalRequirement", "Constraint", "Prerequisite", "Assumption", "Estimate",
+  "Component", "Responsibility", "InfrastructureElement", "TechnologyOption", "Decision", "Criterion", "Score", "SectionNarrative",
+];
+
+/** Weights from 1–5 importance values: proportional, rounded to 3 decimals, summing to exactly 1 (G7). */
+export function weightsFrom(importance: readonly number[]): number[] {
+  const total = importance.reduce((a, b) => a + b, 0);
+  if (!importance.length || total <= 0) return importance.map(() => 0);
+  const w = importance.map((i) => Math.round((i / total) * 1000) / 1000);
+  const drift = Math.round((1 - w.reduce((a, b) => a + b, 0)) * 1000) / 1000;
+  w[w.indexOf(Math.max(...w))]! += drift;
+  return w.map((x) => Math.round(x * 1000) / 1000);
+}
+
+/**
+ * Weighted totals per option (a missing score counts as 0 and is reported). The recommendation is
+ * the highest total; equal totals are a tie, reported rather than broken silently.
+ */
+export function recommend(options: readonly string[], weights: ReadonlyMap<string, number>, scores: ReadonlyMap<string, number>) {
+  const totals = options.map((o) => {
+    let total = 0;
+    let missing = 0;
+    for (const [crt, w] of weights) {
+      const v = scores.get(`${o}|${crt}`);
+      if (v === undefined) missing++;
+      total += w * (v ?? 0);
+    }
+    return { option: o, total: Math.round(total * 100) / 100, missing };
+  });
+  const best = Math.max(...totals.map((t) => t.total));
+  const top = totals.filter((t) => t.total === best).map((t) => t.option);
+  return { totals, recommended: top[0] ?? null, tie: top.length > 1 ? top : [] };
+}
+
+const sumRanges = (rs: readonly Range[]): Range => rs.reduce((a, r) => ({ low: a.low + r.low, likely: a.likely + r.likely, high: a.high + r.high }), { low: 0, likely: 0, high: 0 });
+
+async function estimatesAndScoring(gw: ModelGateway, today: () => Date, ctx: TaskContext): Promise<TaskOutcome> {
+  let slice = await buildSlice(ctx.db, ctx.job.project_id, MQ_READS);
+  const cxE = slice.ofType("ProjectContext")[0];
+  if (!cxE) return fail("the project context is missing", false);
+  const cx = p(cxE) as unknown as ProjectContextView & { hours_per_week: unknown };
+  const team = slice.ofType("TeamMember").map((t) => p(t) as { name_or_role: string; skills: string[] });
+  const teamLine = team.length ? `Team: ${team.map((t) => `${t.name_or_role} (${t.skills.join(", ") || "no skills listed"})`).join("; ")}` : "Team: not described.";
+  const call = <S extends Parameters<typeof callStructured>[1]["schema"]>(tier: "R" | "F", name: string, schema: S, user: string, maxOut: number, version: string) =>
+    callStructured(gw, { tier, schemaName: name, schema, system: SYSTEM, user, maxOutputTokens: maxOut, reasoningEffort: "low", meta: taskMeta(ctx, "QUANTUM", version), signal: ctx.signal, onWait: ctx.extendDeadline });
+
+  // 1. Effort per component and monthly cost per infrastructure element.
+  const built = slice.ofType("Component").filter((c) => !p(c).is_external);
+  const infra = slice.ofType("InfrastructureElement");
+  const e = await call("R", "quantum_estimates", EstimatesOut,
+    [projectContextBlock(cx), teamLine, `Components to estimate:\n${componentLines(slice).filter((l) => built.some((c) => l.startsWith(`[${c.key}]`))).join("\n")}`,
+      `Infrastructure to cost:\n${infrastructureLines(slice).join("\n") || "none"}`, `Quality requirements and constraints:\n${serializeBrief([...slice.ofType("NonFunctionalRequirement"), ...slice.ofType("Constraint")], [], 140)}`, PROMPTS.estimates.task].join("\n\n"),
+    2800, PROMPTS.estimates.version);
+  const d = e.data;
+  const ops: Op[] = [];
+  const asmRef = new Map<string, string>();
+  d.assumptions.forEach((a, i) => {
+    const ref = `new:${i + 1}`;
+    asmRef.set(a.id.trim(), ref);
+    ops.push({ op: "create", temp_ref: ref, type: "Assumption", payload: { statement: a.statement, origin: "inferred_by_engine", status: "unverified", validation_note: null, impact_if_wrong: "medium" },
+      provenance: { kind: "inference", excerpt_refs: [], assumption_refs: [], basis_note: "An assumption behind QUANTUM's effort and cost estimates." }, confidence: { level: "medium", justification: "Stated by QUANTUM as a basis of its estimates." } });
+  });
+  const allAsm = [...asmRef.values()];
+  const asmOf = (ids: readonly string[]) => {
+    const r = [...new Set(ids.map((i) => asmRef.get(i.trim())).filter((x): x is string => !!x))];
+    return r.length ? r : allAsm; // G8: every estimate rests on at least one assumption.
+  };
+  let n = ops.length + 1;
+  const compRanges: Range[] = [];
+  const estimated: string[] = [];
+  for (const c of d.components) {
+    const k = built.find((b) => b.key === normalizeKeys(c.key.trim()));
+    if (!k || estimated.includes(k.key)) continue;
+    const r = round(sorted(c.hours));
+    compRanges.push(r);
+    estimated.push(k.key);
+    ops.push({ op: "create", temp_ref: `new:${n++}`, type: "Estimate", payload: { subject: k.key, quantity: "effort_hours", range: { ...r, unit: "hours" }, method: "three_point", notes: `Build hours for ${p(k).name}. Expected (PERT) ${pert(r)} h.` },
+      provenance: { kind: "estimate", excerpt_refs: [], assumption_refs: asmOf(c.assumption_ids), basis_note: c.basis }, confidence: { level: d.confidence, justification: c.basis.slice(0, 300) } });
+  }
+  const costRanges: Range[] = [];
+  const costed: string[] = [];
+  for (const c of d.infrastructure) {
+    const k = infra.find((b) => b.key === normalizeKeys(c.key.trim()));
+    if (!k || costed.includes(k.key)) continue;
+    const r = sorted(c.monthly_cost);
+    costRanges.push(r);
+    costed.push(k.key);
+    ops.push({ op: "create", temp_ref: `new:${n++}`, type: "Estimate", payload: { subject: k.key, quantity: "monthly_cost", range: { ...r, unit: `${d.currency}/month` }, method: "three_point", notes: `${c.price_basis === "evidence" ? "Price from the listed evidence" : "Price is an assumption, not a quote"}: ${c.basis}`.slice(0, 600) },
+      provenance: { kind: "estimate", excerpt_refs: [], assumption_refs: asmOf(c.assumption_ids), basis_note: c.basis }, confidence: { level: c.price_basis === "evidence" ? d.confidence : "low", justification: c.price_basis === "evidence" ? c.basis.slice(0, 300) : "The price is QUANTUM's assumption." } });
+  }
+  // Roll-ups (code): whole-project effort = components + learning; monthly cost = sum of elements.
+  const learn = learningHours(slice.ofType("Prerequisite"));
+  const build = sumRanges(compRanges);
+  const total = round(sumRanges([build, learn.range]));
+  const cap = availableHours(cx, today());
+  const missingComps = built.filter((b) => !estimated.includes(b.key)).map((b) => b.key);
+  const effortNotes = [
+    `Roll-up of ${estimated.length} component estimates: build ${build.low}–${build.likely}–${build.high} h.`,
+    learn.keys.length ? `Learning ${learn.range.low}–${learn.range.likely}–${learn.range.high} h for skill gaps (${learn.keys.join(", ")}).` : "No learning effort added.",
+    `Expected (PERT) ${pert(total)} h.`,
+    cap ? `Available: ${cap.low}–${cap.high} h over ${cap.weeks} weeks.` : "Available hours unknown.",
+    missingComps.length ? `Not estimated: ${missingComps.join(", ")}.` : "",
+  ].join(" ").trim().slice(0, 600);
+  const effortProv = { provenance: { kind: "estimate" as const, excerpt_refs: [], assumption_refs: allAsm, basis_note: "Sum of QUANTUM's component estimates plus COGNITO's learning estimates, computed in code." }, confidence: { level: d.confidence, justification: "A roll-up of the component ranges; summing lows and highs widens the range on purpose." } };
+  const oldEffort = slice.ofType("Estimate").find((x) => x.creator === "QUANTUM" && p(x).subject === cxE.key && p(x).quantity === "effort_hours");
+  const effortPayload = { subject: cxE.key, quantity: "effort_hours", range: { ...total, unit: "hours" }, method: "three_point", notes: effortNotes };
+  if (oldEffort && oldEffort.status !== "confirmed" && oldEffort.user_edited_fields.length === 0) ops.push({ op: "update", id: oldEffort.key, base_version: oldEffort.version, payload: effortPayload, ...effortProv });
+  else ops.push({ op: "create", temp_ref: `new:${n++}`, type: "Estimate", payload: effortPayload, ...effortProv });
+  if (costRanges.length) {
+    const cost = sumRanges(costRanges);
+    ops.push({ op: "create", temp_ref: `new:${n++}`, type: "Estimate", payload: { subject: cxE.key, quantity: "monthly_cost", range: { low: Math.round(cost.low * 100) / 100, likely: Math.round(cost.likely * 100) / 100, high: Math.round(cost.high * 100) / 100, unit: `${d.currency}/month` }, method: "three_point", notes: `Sum of ${costRanges.length} infrastructure estimates (${costed.join(", ")}), computed in code.` },
+      provenance: { kind: "estimate", excerpt_refs: [], assumption_refs: allAsm, basis_note: "Sum of QUANTUM's monthly cost estimates, computed in code." }, confidence: { level: "low", justification: "Prices are mostly assumptions until checked against a provider's pricing." } });
+  }
+  // Withdraw earlier unconfirmed per-part estimates, the project cost roll-up and scores (re-run).
+  for (const x of slice.entities.filter((x) => x.creator === "QUANTUM" && x.status === "proposed" && ((x.type === "Estimate" && (p(x).subject !== cxE.key || p(x).quantity === "monthly_cost")) || x.type === "Score"))) {
+    ops.push({ op: "retire", id: x.key, to: "rejected", replacement: null, reason: "Replaced by a new estimate." });
+  }
+  const sub = await submitInBatches(withProducedBy(ctx, PROMPTS.estimates.version, e.calls.at(-1)?.modelId), "QUANTUM", ops);
+  if (!sub.ok) return fail(describeRejection(sub.result), false);
+  await ctx.progress(1, 3, `effort ${total.low}–${total.high} h (expected ${pert(total)}) over ${estimated.length} components${costRanges.length ? ` · ${costed.length} cost estimates` : ""}`);
+
+  // 2. Decision scoring, in batches so each call stays small. Code computes weights, totals and the recommendation.
+  slice = await buildSlice(ctx.db, ctx.job.project_id, MQ_READS);
+  const decisions = slice.ofType("Decision");
+  const batches: StoredEntity[][] = [];
+  let size = 0;
+  for (const dec of decisions) {
+    const cells = (p(dec).options as string[]).length * slice.ofType("Criterion").filter((c) => p(c).decision === dec.key).length;
+    if (!batches.length || size + cells > 24) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1)!.push(dec);
+    size += cells;
+  }
+  const sops: Op[] = [];
+  const recs: string[] = [];
+  let m = 1;
+  let lastModel: string | undefined;
+  for (const batch of batches) {
+    const sub = { ...slice, entities: slice.entities.filter((x) => x.type !== "Decision" || batch.includes(x)), ofType: (t: EntityTypeName) => (t === "Decision" ? batch : slice.ofType(t)) };
+    const r = await call("R", "quantum_scores", ScoresOut, [projectContextBlock(cx), teamLine, `Decisions to score:\n${decisionLines(sub, { rationale: true }).join("\n")}`, PROMPTS.scores.task].join("\n\n"), 2600, PROMPTS.scores.version);
+    lastModel = r.calls.at(-1)?.modelId;
+    for (const dec of batch) {
+      const ans = r.data.decisions.find((x) => normalizeKeys(x.key.trim()) === dec.key);
+      const crits = slice.ofType("Criterion").filter((c) => p(c).decision === dec.key);
+      const options = p(dec).options as string[];
+      if (!ans || !crits.length) continue;
+      const importance = crits.map((c) => ans.importance.find((i) => normalizeKeys(i.criterion.trim()) === c.key)?.importance ?? 1);
+      const weights = weightsFrom(importance);
+      const wmap = new Map(crits.map((c, i) => [c.key, weights[i]!]));
+      crits.forEach((c, i) => {
+        if (c.user_edited_fields.includes("weight")) return;
+        sops.push({ op: "update", id: c.key, base_version: c.version, payload: { ...p(c), weight: weights[i] }, provenance: c.provenance, confidence: c.confidence });
+      });
+      const smap = new Map<string, number>();
+      for (const sc of ans.scores) {
+        const o = normalizeKeys(sc.option.trim());
+        const c = normalizeKeys(sc.criterion.trim());
+        if (!options.includes(o) || !wmap.has(c) || smap.has(`${o}|${c}`)) continue;
+        smap.set(`${o}|${c}`, sc.value);
+        sops.push({ op: "create", temp_ref: `new:${m++}`, type: "Score", payload: { decision: dec.key, option: o, criterion: c, value: sc.value, justification: sc.justification },
+          provenance: { kind: "inference", excerpt_refs: [], assumption_refs: [], basis_note: "QUANTUM's score of this option on this criterion." }, confidence: { level: "medium", justification: sc.justification.slice(0, 300) } });
+      }
+      const rec = recommend(options, wmap, smap);
+      const note = `Weighted totals (computed): ${rec.totals.map((t) => `${t.option} ${t.total}${t.missing ? ` (${t.missing} scores missing)` : ""}`).join(", ")}.${rec.tie.length ? ` Tie between ${rec.tie.join(" and ")}: the first by key is shown as recommended.` : ""}`;
+      if (rec.recommended && dec.status !== "confirmed") {
+        sops.push({ op: "update", id: dec.key, base_version: dec.version, payload: { ...p(dec), recommended: rec.recommended }, provenance: { ...dec.provenance, basis_note: note.slice(0, 300) }, confidence: dec.confidence });
+        recs.push(`${dec.key} → ${rec.recommended}${rec.tie.length ? " (tie)" : ""}`);
+      }
+    }
+  }
+  const sub2 = await submitInBatches(withProducedBy(ctx, PROMPTS.scores.version, lastModel), "QUANTUM", sops);
+  if (!sub2.ok) return fail(describeRejection(sub2.result), false);
+  await ctx.progress(2, 3, `${recs.length} of ${decisions.length} decisions scored${recs.length ? `: ${recs.join("; ")}` : ""}`);
+
+  // 3. Section 22.
+  slice = await buildSlice(ctx.db, ctx.job.project_id, MQ_READS);
+  const estLines = slice.ofType("Estimate").map((x) => {
+    const r = p(x).range as Range & { unit: string };
+    return `[${x.key}] ${p(x).quantity} for ${p(x).subject}: ${r.low}–${r.likely}–${r.high} ${r.unit}. ${String(p(x).notes ?? "").slice(0, 200)}`;
+  });
+  const asmLines = slice.ofType("Assumption").filter((a) => a.creator === "QUANTUM").map((a) => `[${a.key}] ${p(a).statement}`);
+  const nr = await call("F", "quantum_narrative", NarrativeOut,
+    [projectContextBlock(cx), `Estimates:\n${estLines.join("\n")}`, `Assumptions:\n${asmLines.join("\n") || "none"}`, `Decisions (weights and recommendations computed by code):\n${decisionLines(slice).join("\n")}`, PROMPTS.narrative.task].join("\n\n"),
+    1800, PROMPTS.narrative.version);
+  const keys = new Set(slice.entities.map((x) => x.key));
+  const payload = { section: 22, text: normalizeKeys(nr.data.text), mentions: [...new Set(nr.data.mentions.map((k) => normalizeKeys(k.trim())))].filter((k) => keys.has(k)), not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
+  const sub3 = await submitInBatches(withProducedBy(ctx, PROMPTS.narrative.version, nr.calls.at(-1)?.modelId), "QUANTUM",
+    [narrativeOp(slice.ofType("SectionNarrative").find((x) => p(x).section === 22), payload, "new:1", "Written from QUANTUM's estimates and decision scores.")]);
+  if (!sub3.ok) return fail(describeRejection(sub3.result), false);
+  await ctx.progress(3, 3, "section 22 written");
+  return ok;
+}
+
 export function quantumHandlers(gw: ModelGateway, opts: { today?: () => Date } = {}): HandlerRegistry {
   const today = opts.today ?? (() => new Date());
-  return { "QUANTUM.validate": { version: QUANTUM_VERSION, run: (ctx) => guarded(() => validate(gw, today, ctx)) } };
+  return {
+    "QUANTUM.validate": { version: QUANTUM_VERSION, run: (ctx) => guarded(() => validate(gw, today, ctx)) },
+    "QUANTUM.estimates_and_scoring": { version: QUANTUM_VERSION, run: (ctx) => guarded(() => estimatesAndScoring(gw, today, ctx)) },
+  };
 }

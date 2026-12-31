@@ -82,7 +82,7 @@ describe("step 1: schema", () => {
 
   it("rejects types whose schema is not built yet", async () => {
     const { projectId } = await newProject(db);
-    const r = await submitProposal(db, ctxFor(projectId, "ATLAS"), proposal("ATLAS", [create(1, "Component", { name: "API" })]));
+    const r = await submitProposal(db, ctxFor(projectId, "NEXUS"), proposal("NEXUS", [create(1, "WorkPackage", { name: "Build the API" })]));
     expect(r).toMatchObject({ status: "rejected", step: 1 });
     expect(r.status === "rejected" && r.issues[0]!.code).toBe("type_not_available");
   });

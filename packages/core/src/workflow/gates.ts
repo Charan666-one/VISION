@@ -72,13 +72,78 @@ const GATES: Record<string, GateDef> = {
       return (ctx.payload.project_types as unknown[]).length ? [] : [{ message: "The project has not been classified.", about: [ctx.key] }];
     },
   },
-  G1: { severity: "blocking", check: null },
-  G2: { severity: "blocking", check: null },
-  G3: { severity: "acknowledgeable", check: null },
-  G4: { severity: "blocking", check: null },
+  G1: {
+    severity: "blocking",
+    check: (m) =>
+      m.ofType("FunctionalRequirement")
+        .filter((r) => (r.payload.priority === "must" || r.payload.priority === "should") && m.incoming(r.key, "implements").length === 0)
+        .map((r) => ({ message: `${r.payload.priority === "must" ? "Must" : "Should"}-have requirement ${r.key} is implemented by no component.`, about: [r.key] })),
+  },
+  G2: {
+    severity: "blocking",
+    check: (m) =>
+      m.ofType("Component")
+        .filter((c) => !c.payload.is_external)
+        .flatMap((c) => {
+          const out: Omit<GateViolation, "gate" | "severity">[] = [];
+          if (m.incoming(c.key, "ref:component").length === 0) out.push({ message: `Component ${c.key} has no responsibility.`, about: [c.key] });
+          if (m.outgoing(c.key, "implements").length === 0) out.push({ message: `Component ${c.key} implements no requirement.`, about: [c.key] });
+          return out;
+        }),
+  },
+  G3: {
+    severity: "acknowledgeable",
+    check: (m) => {
+      const cmps = m.ofType("Component");
+      if (cmps.length <= 1) return [];
+      return cmps
+        .filter((c) => m.incoming(c.key, "ref:provider").length === 0 && m.outgoing(c.key, "consumes_interface").length === 0 && m.incoming(c.key, "ref:consumers").length === 0)
+        .map((c) => ({ message: `Component ${c.key} neither provides nor uses an interface.`, about: [c.key] }));
+    },
+  },
+  G4: {
+    severity: "blocking",
+    // Endpoints are references, so CORE already refuses missing ones; this catches endpoints retired later.
+    check: (m) => {
+      const active = new Set(m.entities.map((e) => e.key));
+      return [...m.ofType("Dependency"), ...m.ofType("DataFlow")].flatMap((e) =>
+        [e.payload.from, e.payload.to]
+          .filter((k) => !active.has(String(k)))
+          .map((k) => ({ message: `${e.key} points to ${k}, which is no longer in the model.`, about: [e.key] })),
+      );
+    },
+  },
+  /** Needs work packages (NEXUS roadmap, Finalize): not implemented yet. */
   G5: { severity: "blocking", check: null },
-  G6: { severity: "blocking", check: null },
-  G7: { severity: "blocking", check: null },
+  G6: {
+    severity: "blocking",
+    check: (m) =>
+      m.ofType("Decision")
+        .filter((d) => d.payload.status === "decided")
+        .flatMap((d) => {
+          const out: Omit<GateViolation, "gate" | "severity">[] = [];
+          if (!d.payload.chosen) out.push({ message: `Decision ${d.key} is decided but has no chosen option.`, about: [d.key] });
+          if (m.incoming(d.key, "ref:decision").filter((k) => k.startsWith("CRT-")).length === 0) out.push({ message: `Decision ${d.key} has no criteria.`, about: [d.key] });
+          if (!d.payload.rationale) out.push({ message: `Decision ${d.key} has no rationale.`, about: [d.key] });
+          return out;
+        }),
+  },
+  G7: {
+    severity: "blocking",
+    check: (m) => {
+      const byDecision = new Map<string, number[]>();
+      for (const c of m.ofType("Criterion")) {
+        const list = byDecision.get(String(c.payload.decision)) ?? [];
+        list.push(typeof c.payload.weight === "number" ? c.payload.weight : NaN);
+        byDecision.set(String(c.payload.decision), list);
+      }
+      return [...byDecision].flatMap(([dec, ws]) => {
+        if (ws.some((w) => Number.isNaN(w))) return [{ message: `Decision ${dec} has criteria without a weight.`, about: [dec] }];
+        const sum = ws.reduce((a, b) => a + b, 0);
+        return Math.abs(sum - 1) > 0.01 ? [{ message: `The criterion weights of ${dec} add up to ${sum.toFixed(2)}, not 1.`, about: [dec] }] : [];
+      });
+    },
+  },
   G8: {
     severity: "blocking",
     check: (m) =>
@@ -185,7 +250,13 @@ const GATES: Record<string, GateDef> = {
         .map((o) => ({ message: `Output ${o.key} is not produced by any processing step.`, about: [o.key] })),
     ],
   },
-  G22: { severity: "acknowledgeable", check: null },
+  G22: {
+    severity: "acknowledgeable",
+    check: (m) =>
+      m.ofType("ConceptualBlock")
+        .filter((b) => m.outgoing(b.key, "refined_into").length === 0)
+        .map((b) => ({ message: `Conceptual block ${b.key} was not refined into any component.`, about: [b.key] })),
+  },
 };
 
 export const GATE_IDS = Object.keys(GATES);

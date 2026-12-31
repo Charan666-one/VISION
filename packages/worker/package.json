@@ -14,6 +14,8 @@
     "@vision/oracle": "0.1.0",
     "@vision/research": "0.1.0",
     "@vision/veritas": "0.1.0",
-    "@vision/quantum": "0.1.0"
+    "@vision/quantum": "0.1.0",
+    "@vision/atlas": "0.1.0",
+    "@vision/nexus": "0.1.0"
   }
 }

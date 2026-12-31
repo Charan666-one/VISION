@@ -25,4 +25,24 @@ export const PROMPTS = {
    basis: one sentence saying how you reached the range (analogy to similar projects, counting features, etc.).
 2. risks: for each listed risk (by key), a likelihood and an impact from 1 (very low) to 5 (very high), each with a one-line justification specific to this project. Do not multiply them.`,
   },
+  estimates: {
+    version: "quantum.estimates@1",
+    task: `Task: give the inputs for the effort and cost calculations.
+- assumptions: 2 to 8 short statements the numbers rest on, each with a local id (A1, A2, …). Each must be something that, if wrong, would move a number.
+- components: for each component listed that the team builds (not external ones), the hours to design, build and test it for THIS team at its skill level (not counting time to learn missing skills): low ≤ likely ≤ high, with the assumption ids it rests on and a one-line basis.
+- infrastructure: for each infrastructure element, the monthly running cost for the expected usage: low ≤ likely ≤ high (0 is allowed for a free tier), price_basis "evidence" only if the price is stated in what is listed above, otherwise "assumption"; with the assumption ids and a one-line basis (which tier or plan you assume).
+- currency: the currency of every cost.
+Do not add numbers up: code computes the totals.`,
+  },
+  scores: {
+    version: "quantum.scores@1",
+    task: `Task: for each decision listed, give the inputs for the weighted comparison.
+- importance: for each criterion key (CRT-…), how much it matters for THIS team and project, from 1 (minor) to 5 (decisive). Code turns these into weights.
+- scores: for each option key (TEC-…) and each criterion key, a value from 0 (very poor) to 10 (excellent) with a one-line justification specific to this project.
+Do not compute totals or name a winner: code does.`,
+  },
+  narrative: {
+    version: "quantum.narrative@1",
+    task: `Task: write blueprint section 22 "Resource and cost estimates" (150–300 words) as prose for the user's skill level, using only the numbers listed above: the effort per component and in total against the available hours, the monthly running cost, the main assumptions behind them, and how the options of each decision scored. Always give ranges, never a single number. Mention the keys you draw on (CMP-…, INF-…, EST-…, DEC-…, ASM-…).`,
+  },
 } as const;

@@ -3,6 +3,7 @@ import { ENGINES, type EngineName, type Writer } from "./actors";
 import * as M1 from "./payloads/milestone1";
 import * as R from "./payloads/research";
 import * as V from "./payloads/validate";
+import * as A from "./payloads/architecture";
 
 /**
  * The entity type registry: every type of Project Model Spec v1.2 (Sections 5–6), with its key
@@ -31,6 +32,7 @@ export interface Ownership {
 }
 
 export interface RefField {
+  /** A top-level field, or a dotted path into a list of objects ("associations.target"). */
   field: string;
   /** Allowed target types, or "any". */
   targets: readonly EntityTypeName[] | "any";
@@ -186,13 +188,40 @@ const DEFS: Record<EntityTypeName, Def> = {
   },
   TestStrategyItem: { prefix: "TST", pack: "software", ownership: single("VERITAS"), payload: null },
 
-  Component: { prefix: "CMP", pack: "software", ownership: single("ATLAS"), payload: null },
-  Responsibility: { prefix: "RSP", pack: "software", ownership: single("ATLAS"), payload: null },
-  Interface: { prefix: "IFC", pack: "software", ownership: single("ATLAS"), payload: null },
-  DataEntity: { prefix: "DEN", pack: "software", ownership: single("ATLAS"), payload: null },
-  DataStore: { prefix: "DST", pack: "software", ownership: single("ATLAS"), payload: null },
-  InfrastructureElement: { prefix: "INF", pack: "software", ownership: single("ATLAS"), payload: null },
-  TechnologyOption: { prefix: "TEC", pack: "software", ownership: single("ATLAS"), payload: null },
+  Component: { prefix: "CMP", pack: "software", ownership: single("ATLAS"), payload: A.Component },
+  Responsibility: {
+    prefix: "RSP",
+    pack: "software",
+    ownership: single("ATLAS"),
+    payload: A.Responsibility,
+    refFields: [{ field: "component", targets: ["Component"], many: false }],
+  },
+  Interface: {
+    prefix: "IFC",
+    pack: "software",
+    ownership: single("ATLAS"),
+    payload: A.Interface,
+    refFields: [
+      { field: "provider", targets: ["Component"], many: false },
+      { field: "consumers", targets: ["Component", "UserPersona"], many: true },
+    ],
+  },
+  DataEntity: {
+    prefix: "DEN",
+    pack: "software",
+    ownership: single("ATLAS"),
+    payload: A.DataEntity,
+    refFields: [{ field: "associations.target", targets: ["DataEntity"], many: true }],
+  },
+  DataStore: {
+    prefix: "DST",
+    pack: "software",
+    ownership: single("ATLAS"),
+    payload: A.DataStore,
+    refFields: [{ field: "holds", targets: ["DataEntity"], many: true }],
+  },
+  InfrastructureElement: { prefix: "INF", pack: "software", ownership: single("ATLAS"), payload: A.InfrastructureElement },
+  TechnologyOption: { prefix: "TEC", pack: "software", ownership: single("ATLAS"), payload: A.TechnologyOption },
   Decision: {
     prefix: "DEC",
     pack: "software",
@@ -201,13 +230,53 @@ const DEFS: Record<EntityTypeName, Def> = {
       // E1: status open → recommended → decided follows from `recommended` and `chosen`.
       derived: ["status"],
     }),
-    payload: null,
+    payload: A.Decision,
+    refFields: [
+      { field: "options", targets: ["TechnologyOption", "ArchitectureVariant"], many: true },
+      { field: "recommended", targets: ["TechnologyOption", "ArchitectureVariant"], many: false },
+      { field: "chosen", targets: ["TechnologyOption", "ArchitectureVariant"], many: false },
+    ],
   },
-  Criterion: { prefix: "CRT", pack: "software", ownership: single("ATLAS", { fields: { weight: owned("QUANTUM") } }), payload: null },
-  Score: { prefix: "SCR", pack: "software", ownership: single("QUANTUM"), payload: null },
+  Criterion: {
+    prefix: "CRT",
+    pack: "software",
+    ownership: single("ATLAS", { fields: { weight: owned("QUANTUM") } }),
+    payload: A.Criterion,
+    refFields: [{ field: "decision", targets: ["Decision"], many: false }],
+  },
+  Score: {
+    prefix: "SCR",
+    pack: "software",
+    ownership: single("QUANTUM"),
+    payload: A.Score,
+    refFields: [
+      { field: "decision", targets: ["Decision"], many: false },
+      { field: "option", targets: ["TechnologyOption", "ArchitectureVariant"], many: false },
+      { field: "criterion", targets: ["Criterion"], many: false },
+    ],
+  },
 
-  Dependency: { prefix: "DEP", pack: "software", ownership: single("NEXUS"), payload: null },
-  DataFlow: { prefix: "DFL", pack: "software", ownership: single("NEXUS"), payload: null },
+  Dependency: {
+    prefix: "DEP",
+    pack: "software",
+    ownership: single("NEXUS"),
+    payload: A.Dependency,
+    refFields: [
+      { field: "from", targets: ["Component"], many: false },
+      { field: "to", targets: ["Component", "InfrastructureElement", "TechnologyOption"], many: false },
+    ],
+  },
+  DataFlow: {
+    prefix: "DFL",
+    pack: "software",
+    ownership: single("NEXUS"),
+    payload: A.DataFlow,
+    refFields: [
+      { field: "from", targets: ["Component", "DataStore", "UserPersona"], many: false },
+      { field: "to", targets: ["Component", "DataStore", "UserPersona"], many: false },
+      { field: "carries", targets: ["DataEntity"], many: true },
+    ],
+  },
   Estimate: {
     prefix: "EST",
     pack: "software",
@@ -325,5 +394,15 @@ export type { EngineName, Writer };
 export const DERIVED: Partial<Record<EntityTypeName, Record<string, (payload: Record<string, unknown>) => unknown>>> = {
   Source: { credibility_tier: (p) => R.credibilityTier(p.source_type as R.SourceType) },
   Risk: { score: V.riskScore },
+  Decision: { status: A.decisionStatus },
 };
+
+/** The keys a reference field holds in a payload, following a dotted path into lists of objects. */
+export function refValues(payload: Record<string, unknown>, field: string): string[] {
+  const [head, ...rest] = field.split(".");
+  const v = payload[head!];
+  const items = Array.isArray(v) ? v : v == null ? [] : [v];
+  if (!rest.length) return items.filter((x): x is string => typeof x === "string");
+  return items.flatMap((x) => (x && typeof x === "object" ? refValues(x as Record<string, unknown>, rest.join(".")) : []));
+}
 
