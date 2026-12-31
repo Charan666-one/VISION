@@ -144,7 +144,19 @@ export interface DecisionView {
   constrainedBy: Ref[];
 }
 
+export interface DiagramView {
+  id: string;
+  title: string;
+  description: string;
+  mermaid: string;
+  er: boolean;
+  nodes: number;
+  edges: number;
+  table: { columns: string[]; rows: string[][] };
+}
+
 export interface ArchitectureView {
+  diagrams: DiagramView[];
   runs: EngineRun[];
   components: { key: string; name: string; kind: string; purpose: string; external: boolean; responsibilities: string[]; implements: Ref[]; hostedOn: Ref[]; effort: Range | null; refines: Ref[] }[];
   interfaces: { key: string; name: string; style: string; provider: Ref; consumers: Ref[]; operations: { name: string; purpose: string; inputs: string; outputs: string; errors: string | null }[] }[];

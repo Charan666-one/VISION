@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { decideCp3Action } from "@/app/actions";
 import type { ActionResult, ArchitectureView, DecisionView, EngineRun, ProjectView, Ref } from "@/lib/view";
 import { EngineTag, FormError, StatusLabel, btnPrimary, btnSecondary } from "../primitives";
+import { Diagram } from "../Diagram";
 
 /**
  * Checkpoint 3 · Key decisions, and the architecture it rests on (Workflow Spec 5.1; UX spec 8.3).
@@ -327,6 +328,7 @@ export function ArchitectureDesign({ view }: { view: ProjectView }) {
         {running && <Runs runs={a.runs} />}
 
         <Section id="components" n={1} title="Components">
+          <Diagrams of={a} ids={["architecture"]} />
           {a.components.length === 0 ? (
             <Empty running={running}>No components yet.</Empty>
           ) : (
@@ -393,6 +395,7 @@ export function ArchitectureDesign({ view }: { view: ProjectView }) {
         </Section>
 
         <Section id="data" n={3} title="Data">
+          <Diagrams of={a} ids={["data-model"]} />
           {a.entities.length === 0 ? (
             <Empty running={running}>No data design yet.</Empty>
           ) : (
@@ -475,7 +478,8 @@ export function ArchitectureDesign({ view }: { view: ProjectView }) {
             <Empty running={running}>NEXUS has not mapped the relations yet.</Empty>
           ) : (
             <>
-              <h3 className="label mt-2 text-ink-3">Dependencies</h3>
+              <Diagrams of={a} ids={["dependencies"]} />
+              <h3 className="label mt-6 text-ink-3">Dependencies</h3>
               <table className="mt-2 w-full border-collapse text-left text-[14px]">
                 <thead>
                   <tr className="border-b border-line-strong text-ink-3">
@@ -496,7 +500,8 @@ export function ArchitectureDesign({ view }: { view: ProjectView }) {
                   ))}
                 </tbody>
               </table>
-              <h3 className="label mt-8 text-ink-3">Data flows</h3>
+              <Diagrams of={a} ids={["data-flows"]} />
+              <h3 className="label mt-6 text-ink-3">Data flows</h3>
               <ul className="mt-2 border-t border-line">
                 {a.flows.map((f) => (
                   <li key={f.key} className="border-b border-line py-2.5 text-[14px]">
@@ -519,6 +524,18 @@ export function ArchitectureDesign({ view }: { view: ProjectView }) {
 }
 
 // ---------------------------------------------------------------- shared
+
+/** HOLO's diagrams for a section, including the parts of a diagram split for size. */
+function Diagrams({ of, ids }: { of: ArchitectureView; ids: string[] }) {
+  const ds = of.diagrams.filter((d) => ids.some((id) => d.id === id || d.id.startsWith(`${id}-`)));
+  return (
+    <div className="mb-6">
+      {ds.map((d) => (
+        <Diagram key={d.id} d={d} />
+      ))}
+    </div>
+  );
+}
 
 const refs = (rs: Ref[]) => rs.map((r) => `${r.key} ${r.name}`).join(" · ");
 

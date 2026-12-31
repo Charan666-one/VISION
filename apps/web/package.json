@@ -17,16 +17,18 @@
     "@vision/genesis": "0.1.0",
     "@vision/model": "0.1.0",
     "@vision/worker": "0.1.0",
+    "mermaid": "^13.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "@vision/holo": "0.1.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "tailwindcss": "^4.3.5",
-    "@vision/gateway": "0.1.0"
+    "@vision/gateway": "0.1.0",
+    "tailwindcss": "^4.3.5"
   }
 }

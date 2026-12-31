@@ -4,6 +4,7 @@ import { splitQuestion } from "@vision/genesis";
 import { BUILT_ENGINES } from "@vision/worker";
 import { db } from "./db";
 import { availableHours, pert } from "@vision/engine-kit";
+import { architectureDiagrams, toMermaid, toTable } from "@vision/holo";
 import type { ArchitectureView, Check, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
 
 /** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
@@ -294,8 +295,12 @@ async function architectureView(projectId: string, active: StoredEntity[], rels:
   const runs = [...(await stageRuns(projectId, "Architect")), ...(await stageRuns(projectId, "MapAndQuantify"))];
   const ORDER = ["decompose", "interfaces_and_data", "technology_and_decisions", "infrastructure_and_narratives", "relations", "estimates_and_scoring"];
   runs.sort((a, b) => ORDER.indexOf(a.task) - ORDER.indexOf(b.task));
+  const diagrams = architectureDiagrams(active, rels).map((d) => ({
+    id: d.id, title: d.title, description: d.description, mermaid: toMermaid(d), er: !!d.er, nodes: d.nodes.length, edges: d.edges.length, table: toTable(d),
+  }));
   return {
     runs,
+    diagrams,
     components: of("Component").map((c) => ({
       key: c.key, name: String(p(c).name), kind: String(p(c).kind), purpose: String(p(c).purpose), external: p(c).is_external === true,
       responsibilities: of("Responsibility").filter((r) => p(r).component === c.key).map((r) => String(p(r).statement)),
