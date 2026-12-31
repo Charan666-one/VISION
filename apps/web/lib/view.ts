@@ -155,6 +155,52 @@ export interface DiagramView {
   table: { columns: string[]; rows: string[][] };
 }
 
+export interface ImpactView {
+  key: string;
+  affected: Ref[];
+  /** Hours added (positive) or removed (negative); null when not computed. */
+  effortDelta: Range | null;
+  risks: { key: string | null; statement: string; change: string }[];
+  scores: { decision: string; question: string; from: Ref | null; to: Ref; fromTotal: number | null; toTotal: number | null }[];
+  basis: string;
+  summary: string | null;
+}
+
+export type ProposalState = "proposed" | "adopted" | "rejected" | "deferred";
+
+export interface VariantView {
+  key: string;
+  name: string;
+  description: string;
+  tradeoffs: string[];
+  state: ProposalState;
+  changes: { kind: "choose" | "remove" | "change" | "add"; label: string; context: string | null; note: string; effort: Range | null }[];
+  impact: ImpactView | null;
+}
+
+export interface EnhancementView {
+  key: string;
+  title: string;
+  description: string;
+  category: string;
+  scope: "must_for_deadline" | "stretch" | "future_work";
+  state: ProposalState;
+  touches: Ref[];
+  effort: Range;
+  impact: ImpactView | null;
+}
+
+/** Checkpoint 4 (Workflow Spec 3): EVOLVE's proposals with the impact CORE computed. */
+export interface EvolutionView {
+  runs: EngineRun[];
+  variant: VariantView | null;
+  enhancements: EnhancementView[];
+  effort: (Range & { pert: number }) | null;
+  available: { low: number; likely: number; high: number; weeks: number } | null;
+  narratives: { section: number; text: string }[];
+  decided: boolean;
+}
+
 export interface ArchitectureView {
   diagrams: DiagramView[];
   runs: EngineRun[];
@@ -188,6 +234,7 @@ export interface ProjectView {
   research: ResearchView;
   validation: ValidationView;
   architecture: ArchitectureView;
+  evolution: EvolutionView;
   /** Engines the current stage is waiting for that this version does not have yet. */
   waitingFor: string[];
 }

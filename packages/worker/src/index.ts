@@ -18,6 +18,9 @@ export function engineHandlers(db: Db, opts: { budgetUsd?: number; transport?: T
   return { ...genesisHandlers(gw), ...cognitoHandlers(gw), ...oracleHandlers(gw, { fetcher, perCategory: opts.perCategory }), ...veritasHandlers(gw), ...quantumHandlers(gw), ...atlasHandlers(gw), ...nexusHandlers(gw), ...evolveHandlers(gw) };
 }
 
+/** Every task this worker can run ("ENGINE.task"). A queued job whose task is not listed waits (D28). */
+export const BUILT_TASKS: readonly string[] = Object.keys(engineHandlers(null as unknown as Db)).sort();
+
 /** The engines with handlers in this version; the web app says so for stages whose engines are missing. */
 export const BUILT_ENGINES = ["GENESIS", "COGNITO", "ORACLE", "VERITAS", "QUANTUM", "ATLAS", "NEXUS", "EVOLVE"] as const;
 

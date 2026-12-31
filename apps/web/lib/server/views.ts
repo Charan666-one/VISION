@@ -1,14 +1,15 @@
 import "server-only";
 import { costSummary, getWorkflow, listActive, listRelations, type StoredEntity, type StoredRelation } from "@vision/core";
 import { splitQuestion } from "@vision/genesis";
-import { BUILT_ENGINES } from "@vision/worker";
+import { BUILT_TASKS } from "@vision/worker";
 import { db } from "./db";
 import { availableHours, pert } from "@vision/engine-kit";
 import { architectureDiagrams, toMermaid, toTable } from "@vision/holo";
-import type { ArchitectureView, Check, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
+import type { ArchitectureView, Check, EvolutionView, ImpactView, ProposalState, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
 
 /** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
-const ARCH_TYPES = ["Component", "Responsibility", "Interface", "DataEntity", "DataStore", "InfrastructureElement", "TechnologyOption", "Decision", "Criterion", "Score", "Dependency", "DataFlow"];
+const EVOLVE_TYPES = ["ArchitectureVariant", "Enhancement", "ImpactReport"];
+const ARCH_TYPES = [...EVOLVE_TYPES, "Component", "Responsibility", "Interface", "DataEntity", "DataStore", "InfrastructureElement", "TechnologyOption", "Decision", "Criterion", "Score", "Dependency", "DataFlow"];
 const RESEARCH_TYPES = ["FeasibilityFinding", "FeasibilityVerdict", "DifferentiationPoint", "Risk", "Estimate", "Concept", "Prerequisite", "GlossaryTerm", "Source", "SourceExcerpt", "ResearchCoverage", "ExistingSolution", "Approach", "Limitation", "Dataset"];
 
 /** How far through the four checkpoints each workflow state is (D14). */
@@ -181,18 +182,19 @@ export async function projectView(projectId: string): Promise<ProjectView | null
     research: await researchView(projectId, active, liveRels, openAbout),
     validation: await validationView(projectId, active, liveRels),
     architecture: await architectureView(projectId, active, liveRels),
+    evolution: await evolutionView(projectId, active, (PHASE[w?.state ?? "Intake"] ?? 0) >= 4),
     waitingFor: await waitingFor(projectId, w?.state ?? null),
   };
 }
 
-/** Queued jobs of the current stage whose engine has no handler in this version (D28). */
+/** Queued jobs of the current stage whose task has no handler in this version (D28), as "ENGINE.task". */
 async function waitingFor(projectId: string, state: string | null): Promise<string[]> {
   if (!state) return [];
   const { rows } = await db().query(
-    `SELECT DISTINCT engine FROM jobs WHERE project_id = $1 AND stage = $2 AND status = 'queued'`,
+    `SELECT DISTINCT engine, task FROM jobs WHERE project_id = $1 AND stage = $2 AND status = 'queued'`,
     [projectId, state],
   );
-  return rows.map((r) => r.engine as string).filter((e) => !(BUILT_ENGINES as readonly string[]).includes(e)).sort();
+  return rows.map((r) => `${r.engine}.${r.task}`).filter((t) => !BUILT_TASKS.includes(t)).sort();
 }
 
 async function stageRuns(projectId: string, stage: string): Promise<EngineRun[]> {
@@ -252,6 +254,64 @@ async function validationView(projectId: string, active: StoredEntity[], rels: S
     highOverlap: of("ExistingSolution").filter((e) => p(e).overlap === "high").map((e) => ({ key: e.key, name: String(p(e).name) })),
     coverageGaps: of("ResearchCoverage").filter((e) => p(e).status !== "complete").map((e) => ({ category: String(p(e).category), status: String(p(e).status), note: (p(e).failure_note as string | null) ?? null })),
     decided: dec[0] ? { decision: dec[0].decision, at: new Date(dec[0].decided_at).toISOString(), differs: dec[0].differs_from_recommendation === true } : null,
+  };
+}
+
+async function evolutionView(projectId: string, active: StoredEntity[], decided: boolean): Promise<EvolutionView> {
+  const byKey = new Map(active.map((e) => [e.key, e]));
+  const of = (t: string) => active.filter((e) => e.type === t).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  const p = (e: StoredEntity) => e.payload as Record<string, unknown>;
+  const label = (k: unknown) => {
+    const e = byKey.get(String(k));
+    return { key: String(k), name: e ? String(p(e).name ?? p(e).title ?? p(e).statement ?? p(e).question ?? k) : String(k) };
+  };
+  type R = { low: number; likely: number; high: number; unit: string };
+  const impactOf = (subject: string): ImpactView | null => {
+    const r = of("ImpactReport").find((x) => p(x).subject === subject);
+    if (!r) return null;
+    const x = p(r);
+    return {
+      key: r.key,
+      affected: ((x.affected as string[]) ?? []).map(label),
+      effortDelta: (x.effort_delta as R | null) ?? null,
+      risks: ((x.risk_changes as { risk: string | null; change: string }[]) ?? []).map((c) => ({ key: c.risk, statement: c.risk ? label(c.risk).name : "", change: c.change })),
+      scores: ((x.score_changes as { decision: string; from: string | null; to: string; from_total: number | null; to_total: number | null }[]) ?? []).map((c) => ({
+        decision: c.decision, question: label(c.decision).name, from: c.from ? label(c.from) : null, to: label(c.to), fromTotal: c.from_total, toTotal: c.to_total,
+      })),
+      basis: String(x.basis_note ?? ""),
+      summary: (x.summary as string | null) ?? null,
+    };
+  };
+  const v = of("ArchitectureVariant")[0];
+  const variant = v ? {
+    key: v.key, name: String(p(v).name), description: String(p(v).description), tradeoffs: (p(v).tradeoffs as string[]) ?? [], state: p(v).decision_state as ProposalState,
+    changes: ((p(v).changes as Record<string, unknown>[]) ?? []).map((c) => ({
+      kind: c.kind as "choose" | "remove" | "change" | "add",
+      label: c.kind === "choose" ? label(c.option).name : c.kind === "add" ? String(c.name) : label(c.component).name,
+      context: c.kind === "choose" ? `${String(c.decision)} · ${label(c.decision).name}` : null,
+      note: String(c.note ?? ""),
+      effort: (c.effort_hours as R | undefined) ?? null,
+    })),
+    impact: impactOf(v.key),
+  } : null;
+  const enhancements = of("Enhancement").map((e) => ({
+    key: e.key, title: String(p(e).title), description: String(p(e).description), category: String(p(e).category),
+    scope: p(e).scope as "must_for_deadline" | "stretch" | "future_work", state: p(e).decision_state as ProposalState,
+    touches: ((p(e).touches as string[]) ?? []).map(label), effort: p(e).effort_hours as R, impact: impactOf(e.key),
+  }));
+  const order = { must_for_deadline: 0, stretch: 1, future_work: 2 };
+  enhancements.sort((a, b) => order[a.scope] - order[b.scope] || a.key.localeCompare(b.key, undefined, { numeric: true }));
+  const ctx = of("ProjectContext")[0];
+  const est = ctx && of("Estimate").find((x) => p(x).subject === ctx.key && p(x).quantity === "effort_hours");
+  const er = est ? (p(est).range as R) : null;
+  return {
+    runs: await stageRuns(projectId, "Evolve"),
+    variant,
+    enhancements,
+    effort: er ? { ...er, pert: pert(er) } : null,
+    available: ctx ? availableHours(p(ctx) as never) : null,
+    narratives: of("SectionNarrative").filter((n) => p(n).section === 24 || p(n).section === 25).map((n) => ({ section: Number(p(n).section), text: String(p(n).text) })).sort((a, b) => a.section - b.section),
+    decided,
   };
 }
 

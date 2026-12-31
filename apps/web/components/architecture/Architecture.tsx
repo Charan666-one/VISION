@@ -283,7 +283,7 @@ function DecisionDialog({ projectId, decisions, choices, shown, onClose }: { pro
           ))}
         </ul>
         <p className="mt-4 text-[14px] leading-[22px] text-ink-2">
-          Your choices become part of the blueprint. EVOLVE then looks for improvements and alternatives; EVOLVE is not built yet, so the project will wait there with its jobs queued.
+          Your choices become part of the blueprint. EVOLVE then proposes an alternative architecture and improvements, each with the impact VISION computes, for you to review at Checkpoint 4.
         </p>
         {overrides.length > 0 && (
           <p className="mt-3 border-l-2 border-warning pl-3 text-[14px] leading-[22px] text-ink-2">
@@ -548,7 +548,7 @@ function Row({ k, v }: { k: string; v: string }) {
   );
 }
 
-function Runs({ runs }: { runs: EngineRun[] }) {
+export function Runs({ runs }: { runs: EngineRun[] }) {
   const LABEL: Record<string, string> = {
     decompose: "Breaking the system into components",
     interfaces_and_data: "Designing interfaces and data",
@@ -556,6 +556,10 @@ function Runs({ runs }: { runs: EngineRun[] }) {
     infrastructure_and_narratives: "Planning infrastructure and writing sections 13–21",
     relations: "Mapping dependencies and data flows",
     estimates_and_scoring: "Estimating effort and cost, and scoring the decisions",
+    alternative_architecture: "Looking for an alternative architecture",
+    enhancements: "Suggesting enhancements",
+    impact_reports: "Computing the impact of each proposal",
+    summaries: "Summarising the impact and writing sections 24–25",
   };
   return (
     <ol className="mt-8 flex flex-col gap-2 border-t border-line pt-4" aria-live="polite">
@@ -575,7 +579,7 @@ function Runs({ runs }: { runs: EngineRun[] }) {
   );
 }
 
-function Figure({ label, r, unit, note }: { label: string; r: { low: number; likely: number; high: number }; unit: string; note: string }) {
+export function Figure({ label, r, unit, note }: { label: string; r: { low: number; likely: number; high: number }; unit: string; note: string }) {
   return (
     <div>
       <p className="label text-ink-3">{label}</p>
@@ -587,7 +591,7 @@ function Figure({ label, r, unit, note }: { label: string; r: { low: number; lik
   );
 }
 
-function Section({ id, n, title, children }: { id: string; n: number; title: string; children: React.ReactNode }) {
+export function Section({ id, n, title, children }: { id: string; n: number; title: string; children: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="mt-12 scroll-mt-6">
       <div className="mb-3 flex items-baseline gap-3">
@@ -599,6 +603,6 @@ function Section({ id, n, title, children }: { id: string; n: number; title: str
   );
 }
 
-function Empty({ running, children }: { running: boolean; children: React.ReactNode }) {
+export function Empty({ running, children }: { running: boolean; children: React.ReactNode }) {
   return <p className="py-2 text-[14px] text-ink-3">{running ? "Working on it…" : children}</p>;
 }

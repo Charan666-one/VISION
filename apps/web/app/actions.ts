@@ -216,6 +216,39 @@ export async function decideCp2Action(projectId: string, decision: "proceed" | "
  * written as the user's own fields (chosen, decided_by), then the checkpoint is decided. A choice
  * equal to QUANTUM's recommendation is recorded as accepted; any other is an override.
  */
+/**
+ * Checkpoint 4 (Workflow Spec 3): the user rejects or defers each proposal, or leaves it open, then
+ * finishes. Adopting needs Merge, which is not built: the server refuses it as well as the screen.
+ */
+export async function decideCp4Action(projectId: string, choices: Record<string, string>, shown: string[]): Promise<ActionResult> {
+  try {
+    const user = await own(projectId);
+    const q = db();
+    const proposals = (await listActive(q, projectId)).filter((e) => e.type === "ArchitectureVariant" || e.type === "Enhancement");
+    const ops: unknown[] = [];
+    const counts: Record<string, number> = { rejected: 0, deferred: 0, proposed: 0 };
+    for (const e of proposals) {
+      const state = choices[e.key] ?? "proposed";
+      if (state === "adopted") return { ok: false, error: "Adopting a proposal needs the merge step, which is not built yet." };
+      if (!(state in counts)) return { ok: false, error: `${state} is not a choice for ${e.key}.` };
+      counts[state]!++;
+      if (state !== e.payload.decision_state) {
+        ops.push({ op: "update", id: e.key, base_version: e.version, payload: { ...e.payload, decision_state: state }, provenance: e.provenance, confidence: e.confidence });
+      }
+    }
+    if (ops.length) {
+      const r = await asUser(projectId, ops, "checkpoint_decision");
+      if (!r.ok) return r;
+    }
+    await decide(q, projectId, "CP4", { decision: "done", actor: user.actor, shown, recommendation: "done", details: { choices, ...counts } });
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/projects");
+    return { ok: true };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
 export async function decideCp3Action(projectId: string, choices: Record<string, string>, shown: string[]): Promise<ActionResult> {
   try {
     const user = await own(projectId);

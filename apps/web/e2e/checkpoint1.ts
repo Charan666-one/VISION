@@ -19,6 +19,7 @@ import { ORACLE_SCRIPT } from "../../../packages/oracle/test/script";
 import { fakeWeb } from "../../../packages/research/test/fixtures";
 import { VALIDATE_SCRIPT } from "../../../packages/veritas/test/script";
 import { ARCHITECT_SCRIPT } from "../../../packages/atlas/test/script";
+import { EVOLVE_SCRIPT } from "../../../packages/evolve/test/script";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
@@ -49,7 +50,7 @@ async function startPostgres(): Promise<string> {
 
 /** The scripted model (all three built engines), slowed down so the live steps can be seen. */
 function slowScripted(ms: number): Transport {
-  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT, ...ARCHITECT_SCRIPT });
+  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT, ...ARCHITECT_SCRIPT, ...EVOLVE_SCRIPT });
   return async (url, init) => {
     await new Promise((r) => setTimeout(r, ms));
     return transport(url, init);
@@ -268,19 +269,63 @@ async function main() {
   await page.getByText("Planning service", { exact: true }).first().waitFor();
   if (await page.getByText("Analytics engine").count()) throw new Error("a component serving no requirement is shown");
   await page.locator("#relations").getByText("sensitive", { exact: true }).waitFor();
+  // HOLO's diagrams, each with its table equivalent
+  const archFig = page.locator("figure").filter({ hasText: "System architecture" }).first();
+  await archFig.locator(".holo-svg svg").waitFor({ timeout: 30000 });
+  await archFig.getByRole("button", { name: "Show as table" }).click();
+  await archFig.getByRole("columnheader", { name: "From" }).waitFor();
+  await archFig.getByRole("cell", { name: /Planning service \(CMP-\d+\)/ }).first().waitFor();
+  await archFig.getByRole("button", { name: "Show diagram" }).click();
+  if ((await page.locator("figure .holo-svg svg").count()) < 3) throw new Error("expected HOLO diagrams for architecture, data and relations");
   await shot("07g-architecture");
-  step("decided; architecture lists components, interfaces, data, infrastructure and relations");
+  step("decided; architecture lists components, interfaces, data, infrastructure and relations, with HOLO's diagrams and tables");
+
+  // Evolve runs (scripted); Checkpoint 4 opens
+  await page.goto(`${projectUrl}?view=overview`);
+  await page.getByRole("link", { name: "Open Checkpoint 4 →" }).waitFor({ timeout: 120000 });
+  await page.getByRole("link", { name: "Open Checkpoint 4 →" }).click();
+  await page.getByText("Checkpoint 4 · waiting for you").waitFor();
+  await page.getByRole("heading", { name: "Mobile-first with an embedded database" }).waitFor();
+  const variant = page.locator("#variant");
+  await variant.getByText("computed by VISION").waitFor();
+  await variant.getByText("scores lower on your criteria").waitFor();
+  await variant.getByText(/60–120 h, EVOLVE's estimate/).waitFor();
+  if (!(await variant.getByRole("radio", { name: /Adopt/ }).isDisabled())) throw new Error("Adopt should be disabled until Merge exists");
+  await page.getByRole("heading", { name: "Exam countdown" }).waitFor();
+  await page.getByRole("heading", { name: "Shared study groups" }).waitFor();
+  if (await page.getByRole("heading", { name: "exam countdown", exact: true }).count()) throw new Error("duplicate enhancement shown");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Evolution" }).waitFor();
+  await shot("07h-checkpoint4");
+  await variant.getByText("computed by VISION").scrollIntoViewIfNeeded();
+  await shot("07h2-impact");
+  step("Checkpoint 4 shows the alternative and enhancements with computed impact; adopt disabled");
+
+  // Defer the variant, reject one enhancement, finish
+  await variant.getByRole("radio", { name: "Defer" }).check();
+  const groups = page.locator("article").filter({ has: page.getByRole("heading", { name: "Shared study groups" }) });
+  await groups.getByRole("radio", { name: "Reject" }).check();
+  const cp4 = page.getByRole("region", { name: "Checkpoint 4 decision" });
+  await cp4.getByText("1 open · 1 deferred · 1 rejected").waitFor();
+  await cp4.getByRole("button", { name: "Finish Checkpoint 4" }).click();
+  const dialog4 = page.getByRole("dialog");
+  await dialog4.getByText(/1 rejected, 1 deferred and 1 left open/).waitFor();
+  await dialog4.getByRole("button", { name: "Finish Checkpoint 4" }).click();
+  await page.getByText("Checkpoint 4 · done").waitFor({ timeout: 30000 });
+  await page.getByText("Deferred", { exact: true }).waitFor();
+  step("Checkpoint 4 finished: variant deferred, one enhancement rejected");
 
   await page.goto(`${projectUrl}?view=overview`);
   await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
-  await page.getByText(/waits here for EVOLVE/).waitFor();
-  await page.waitForFunction(() => document.body.innerText.includes("§22"), null, { timeout: 10000 });
-  await shot("07h-overview-after-cp3");
-  step("overview shows sections 1–22 and Evolve waiting for EVOLVE");
+  await page.getByText(/waits here for COGNITO's refresh, NEXUS's roadmap, VERITAS's finalize/).waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes("§22") && document.body.innerText.includes("§25"), null, { timeout: 10000 });
+  await shot("07i-overview-after-cp4");
+  step("overview shows sections 1–25 and Finalize waiting for its steps");
 
   // The decisions and the baseline are in the database
   const { rows: decisions } = await db.query(`SELECT checkpoint, decision, differs_from_recommendation AS d FROM checkpoint_decisions ORDER BY decided_at`);
-  if (decisions.map((d) => `${d.checkpoint}:${d.decision}`).join(",") !== "CP1:confirm,CP2:proceed,CP3:decide") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
+  if (decisions.map((d) => `${d.checkpoint}:${d.decision}`).join(",") !== "CP1:confirm,CP2:proceed,CP3:decide,CP4:done") throw new Error(`unexpected decisions ${JSON.stringify(decisions)}`);
+  const { rows: props } = await db.query(`SELECT type, payload->>'decision_state' AS s FROM entities WHERE type IN ('ArchitectureVariant', 'Enhancement') AND status IN ('proposed', 'confirmed') ORDER BY key`);
+  if (props.map((r) => `${r.type}:${r.s}`).join(",") !== "Enhancement:proposed,Enhancement:rejected,ArchitectureVariant:deferred") throw new Error(`unexpected proposal states ${JSON.stringify(props)}`);
   const { rows: decs } = await db.query(`SELECT e.key, e.payload->>'decided_by' AS by, e.payload->>'status' AS status, t.payload->>'name' AS chosen FROM entities e JOIN entities t ON t.project_id = e.project_id AND t.key = e.payload->>'chosen' WHERE e.type = 'Decision' AND e.status IN ('proposed', 'confirmed') ORDER BY e.key`);
   if (decs.map((d) => `${d.chosen}/${d.by}/${d.status}`).join(",") !== "Single web app with a backend/accepted_recommendation/decided,SQLite/user_override/decided,PostgreSQL/accepted_recommendation/decided") throw new Error(`unexpected decisions ${JSON.stringify(decs)}`);
   const { rows: obj } = await db.query(`SELECT status, payload->>'statement' AS s FROM entities WHERE key = 'OBJ-001'`);

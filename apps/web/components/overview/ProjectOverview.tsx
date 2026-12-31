@@ -11,11 +11,13 @@ const SECTION_TITLE: Record<number, string> = {
   13: "System architecture", 14: "Component decomposition", 15: "Component responsibilities", 16: "Dependency graph",
   17: "Data-flow diagrams", 18: "Technology evaluation", 19: "Database design", 20: "API and interface specifications",
   21: "Infrastructure requirements", 22: "Resource and cost estimates",
+  24: "Alternative architectural approaches", 25: "Recommended features and enhancements",
 };
 const PART: { label: string; sections: number[]; pending: string }[] = [
   { label: "Part I, Understanding", sections: [1, 2, 3, 4, 5, 6], pending: "GENESIS is writing sections 1 to 6." },
   { label: "Part II, Research & Validation", sections: [7, 8, 9, 10, 11, 12], pending: "COGNITO and ORACLE write sections 7 to 9 during Research; VERITAS writes 10 to 12 during Validate." },
   { label: "Part III, Architecture & Analysis", sections: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22], pending: "ATLAS writes sections 13 to 15 and 18 to 21, NEXUS 16 and 17, and QUANTUM 22, after Checkpoint 2." },
+  { label: "Part IV, Alternatives & Improvements", sections: [24, 25], pending: "EVOLVE writes sections 24 and 25 after Checkpoint 3." },
 ];
 const ENGINE_NAME: Record<string, string> = { VERITAS: "VERITAS", QUANTUM: "QUANTUM", NEXUS: "NEXUS", ATLAS: "ATLAS", HOLO: "HOLO", EVOLVE: "EVOLVE" };
 
@@ -27,7 +29,9 @@ const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT" | "NX" |
   Architect: { engines: ["AT"], text: "ATLAS designs the architecture: components, interfaces, data and technology decisions." },
   MapAndQuantify: { engines: ["NX", "QT"], text: "NEXUS maps dependencies and data flows; QUANTUM estimates effort and cost and scores the options of each decision." },
   CP3: { engines: ["AT", "QT"], text: "Checkpoint 3 is waiting for you: review the key decisions and confirm or change them." },
-  Evolve: { engines: ["EV"], text: "EVOLVE looks for improvements and alternative configurations of the design you decided." },
+  Evolve: { engines: ["EV"], text: "EVOLVE proposes an alternative architecture and enhancements; VISION computes what each would change." },
+  CP4: { engines: ["EV"], text: "Checkpoint 4 is waiting for you: review the proposals and their impact, then finish." },
+  Finalize: { engines: [], text: "VISION finalises the blueprint: roadmap, final checks and the documents." },
 };
 
 /**
@@ -42,7 +46,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
   const stopped = w.status === "incomplete" || w.status === "paused_budget";
   // A stage whose engines are not built stops as "not built yet" (D28) or waits with queued jobs.
   const notBuilt = (w.status === "incomplete" && /not built yet/.test(w.reason ?? "")) || view.waitingFor.length > 0;
-  const missing = view.waitingFor.map((e) => ENGINE_NAME[e] ?? e);
+  const missing = view.waitingFor.map((t) => `${ENGINE_NAME[t.split(".")[0]!] ?? t.split(".")[0]}'s ${t.split(".")[1]!.replace(/_/g, " ")}`);
 
   return (
     <div className="mx-auto w-full max-w-[880px] px-6 pb-24 pt-10">
@@ -94,7 +98,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         {next && <p className="mt-3 max-w-[640px] text-[14px] leading-[22px] text-ink-2">{next.text}</p>}
         {notBuilt && (
           <p className="mt-2 max-w-[640px] text-[14px] leading-[22px] text-ink-3">
-            This version of VISION has GENESIS, COGNITO, ORACLE, VERITAS, QUANTUM, ATLAS and NEXUS. The project waits here for {missing.length ? missing.join(" and ") : "the missing engines"}, with its jobs queued, until they are added. Nothing is simulated.
+            This version of VISION runs every stage up to Checkpoint 4. The project waits here for {missing.length ? missing.join(", ") : "the missing steps"}, with its jobs queued, until they are added. Nothing is simulated.
           </p>
         )}
         {stopped && !notBuilt && <StageProblem projectId={view.id} status={w.status} reason={w.reason} />}
@@ -102,6 +106,13 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
           <p className="mt-4">
             <a href={`/projects/${view.id}?view=feasibility`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
               {w.state === "CP2" && w.status === "waiting" ? "Open Checkpoint 2 →" : w.state === "Validate" ? "See validation progress →" : "Read the feasibility verdict →"}
+            </a>
+          </p>
+        )}
+        {w.checkpointsDone >= 3 && (
+          <p className="mt-2">
+            <a href={`/projects/${view.id}?view=improvements`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
+              {w.state === "CP4" && w.status === "waiting" ? "Open Checkpoint 4 →" : w.state === "Evolve" ? "See EVOLVE's progress →" : "Read the improvements →"}
             </a>
           </p>
         )}
