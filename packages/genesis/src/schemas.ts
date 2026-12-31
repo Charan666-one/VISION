@@ -110,3 +110,5 @@ export const ApplyOut = (updatable: readonly { key: string; type: string; schema
 export const NarrativesOut = z.strictObject({
   sections: z.array(z.strictObject({ section: z.number().int().min(1).max(6), text: s(2400), mentions: ids(30) })).min(1).max(3),
 });
+
+export const OverviewOut = z.strictObject({ text: s(2400), mentions: ids(40) });

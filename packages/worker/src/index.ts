@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { dbMeter, drain, type Db, type HandlerRegistry } from "@vision/core";
+import { auditHandlers, dbMeter, drain, type Db, type HandlerRegistry } from "@vision/core";
 import { DEFAULT_TIERS, ModelGateway, type Transport } from "@vision/gateway";
 import { cognitoHandlers } from "@vision/cognito";
 import { genesisHandlers } from "@vision/genesis";
@@ -15,7 +15,7 @@ import type { Fetcher } from "@vision/research";
 export function engineHandlers(db: Db, opts: { budgetUsd?: number; transport?: Transport; fetcher?: Fetcher; perCategory?: number } = {}): HandlerRegistry {
   const gw = new ModelGateway({ tiers: DEFAULT_TIERS, meter: dbMeter(db), budgetUsd: opts.budgetUsd ?? 1, transport: opts.transport });
   const fetcher: Fetcher = opts.fetcher ?? ((url, init) => fetch(url, init));
-  return { ...genesisHandlers(gw), ...cognitoHandlers(gw), ...oracleHandlers(gw, { fetcher, perCategory: opts.perCategory }), ...veritasHandlers(gw), ...quantumHandlers(gw), ...atlasHandlers(gw), ...nexusHandlers(gw), ...evolveHandlers(gw) };
+  return { ...genesisHandlers(gw), ...cognitoHandlers(gw), ...oracleHandlers(gw, { fetcher, perCategory: opts.perCategory }), ...veritasHandlers(gw), ...quantumHandlers(gw), ...atlasHandlers(gw), ...nexusHandlers(gw), ...evolveHandlers(gw), ...auditHandlers() };
 }
 
 /** Every task this worker can run ("ENGINE.task"). A queued job whose task is not listed waits (D28). */

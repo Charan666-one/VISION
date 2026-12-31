@@ -30,4 +30,14 @@ flows (at most 16): how data moves: from and to are components (CMP-…), data s
 - section 17 "Data-flow diagrams" (120–250 words): how data moves from the users through the components to the stores and back, and which flows carry sensitive data.
 Mention the keys you draw on. Do not invent anything not listed.`,
   },
+  roadmap: {
+    version: "nexus.roadmap@1",
+    task: `Task: plan the order of the work as milestones and work packages, from the parts listed above. Describe what to build in which order; do not write code, tickets or a project-management file.
+milestones (2 to 5, in order): name; goal (one or two sentences: what works at the end of it); demonstrable (true when the user can show something working). The FIRST milestone is the smallest version that can be demonstrated: the core path of the must-have requirements, nothing else.
+work_packages (4 to 14): name; description (what gets built, in one or two sentences); milestone (its number, 1 = first); covers: the component keys (CMP-…) it builds, 1 to 3; after: the names of other work packages that must be finished first, if any. Every component listed must be covered by at least one work package. Build what a component depends on (hard dependencies) no later than the component itself.`,
+  },
+  roadmapNarrative: {
+    version: "nexus.roadmap_narrative@1",
+    task: `Task: write blueprint section 26 "Implementation roadmap" (150–300 words) as prose for the user's skill level, using only the roadmap listed above: the milestones in order with what each delivers, the first demonstrable version, how the dependencies decide the order, and what the deadline fit means for the plan. State the target dates and the deadline fit exactly as listed; never change a number or call the plan comfortable when it exceeds the deadline. Mention the keys you draw on.`,
+  },
 } as const;

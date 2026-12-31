@@ -32,3 +32,12 @@ export const RelationsOut = z.strictObject({
 export const NarrativesOut = z.strictObject({
   sections: z.array(z.strictObject({ section: z.number().int().min(16).max(17), text: s(2600), mentions: ids(60) })).max(2),
 });
+
+export const RoadmapOut = z.strictObject({
+  milestones: z.array(z.strictObject({ name: s(100), goal: s(400), demonstrable: z.boolean() })).min(1).max(8),
+  work_packages: z
+    .array(z.strictObject({ name: s(100), description: s(500), milestone: z.number().int().min(1).max(8), covers: ids(6), after: z.array(s(100)).max(8) }))
+    .max(20),
+});
+
+export const RoadmapNarrativeOut = z.strictObject({ text: s(2600), mentions: ids(60) });

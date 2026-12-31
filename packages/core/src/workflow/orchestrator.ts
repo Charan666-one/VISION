@@ -199,8 +199,12 @@ async function transition(tx: Tx, w: WorkflowRow, event: string): Promise<Workfl
 }
 
 /** Acknowledgeable gate failures become OpenQuestions, shown at the next checkpoint and in §28 (Workflow Spec 5.2). */
-async function recordAcknowledgeable(db: Db, projectId: string, w: WorkflowRow, violations: GateViolation[]) {
+export async function recordAcknowledgeable(db: Db, projectId: string, w: Pick<WorkflowRow, "state" | "run_number">, violations: GateViolation[]) {
   const cp = isCheckpoint(w.state) ? Number(w.state.slice(2)) : null;
+  // A finding already recorded and still open is not recorded again (CORE's audit records them before the exit gates run).
+  const open = new Set((await loadModelView(db, projectId)).ofType("OpenQuestion").filter((q) => q.payload.state === "open").map((q) => String(q.payload.question)));
+  violations = violations.filter((v) => !open.has(`${v.gate}: ${v.message}`.slice(0, 400)));
+  if (!violations.length) return;
   await submitProposal(db, { projectId, writer: "CORE", producedBy: CORE_ACTOR, origin: "system", originRef: "gates" }, {
     engine: "CORE 1.0",
     task_id: `gates:${w.run_number}`,

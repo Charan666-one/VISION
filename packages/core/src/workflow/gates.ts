@@ -113,8 +113,46 @@ const GATES: Record<string, GateDef> = {
       );
     },
   },
-  /** Needs work packages (NEXUS roadmap, Finalize): not implemented yet. */
-  G5: { severity: "blocking", check: null },
+  /**
+   * Roadmap order: if component A hard-depends on B, no work package covering B comes after one
+   * covering A (by milestone sequence, then by `precedes` inside a milestone). A missing roadmap fails too.
+   */
+  G5: {
+    severity: "blocking",
+    check: (m) => {
+      const wps = m.ofType("WorkPackage");
+      if (!wps.length) return [{ message: "There is no roadmap yet: no work packages.", about: [] }];
+      const seq = new Map(m.ofType("Milestone").map((x) => [x.key, Number(x.payload.sequence)]));
+      const pos = (wp: StoredEntity) => seq.get(String(wp.payload.milestone)) ?? Infinity;
+      // Work packages reachable through `precedes` from a given one (it comes before them).
+      const before = (from: string, to: string) => {
+        const seen = new Set<string>();
+        const stack = [from];
+        while (stack.length) {
+          const k = stack.pop()!;
+          for (const n of m.outgoing(k, "precedes")) {
+            if (n === to) return true;
+            if (!seen.has(n)) seen.add(n), stack.push(n);
+          }
+        }
+        return false;
+      };
+      const covering = (cmp: string) => wps.filter((w) => (w.payload.covers as string[]).includes(cmp));
+      const out: Omit<GateViolation, "gate" | "severity">[] = [];
+      for (const d of m.ofType("Dependency")) {
+        if (d.payload.strength !== "hard") continue;
+        for (const a of covering(String(d.payload.from))) {
+          for (const b of covering(String(d.payload.to))) {
+            if (a.key === b.key) continue;
+            if (pos(b) > pos(a) || (pos(b) === pos(a) && before(a.key, b.key))) {
+              out.push({ message: `${b.key} builds ${d.payload.to}, which ${d.payload.from} needs, but comes after ${a.key}.`, about: [a.key, b.key, d.key] });
+            }
+          }
+        }
+      }
+      return out;
+    },
+  },
   G6: {
     severity: "blocking",
     check: (m) =>
@@ -162,7 +200,13 @@ const GATES: Record<string, GateDef> = {
         .filter((e) => e.provenance.kind === "evidence" && e.provenance.excerpt_refs.length === 0)
         .map((e) => ({ message: `${e.key} is marked as evidence but cites no source excerpt.`, about: [e.key] })),
   },
-  G10: { severity: "acknowledgeable", check: null },
+  G10: {
+    severity: "acknowledgeable",
+    check: (m) =>
+      [...m.ofType("FunctionalRequirement"), ...m.ofType("NonFunctionalRequirement")]
+        .filter((r) => r.payload.priority === "must" && m.incoming(r.key, "verifies").length === 0)
+        .map((r) => ({ message: `Must-have requirement ${r.key} is verified by no test.`, about: [r.key] })),
+  },
   G11: {
     severity: "blocking",
     check: (m) =>
@@ -215,8 +259,26 @@ const GATES: Record<string, GateDef> = {
       );
     },
   },
-  G16: { severity: "acknowledgeable", check: null },
-  G17: { severity: "acknowledgeable", check: null },
+  G16: {
+    severity: "acknowledgeable",
+    check: (m) =>
+      m.ofType("NonFunctionalRequirement")
+        .filter((r) => r.payload.priority === "must" && !r.payload.target)
+        .map((r) => ({ message: `Must-have requirement ${r.key} has no measurable target.`, about: [r.key] })),
+  },
+  /**
+   * ML pack. Metrics, model options and experiment plans are not built yet, so only datasets are
+   * checked: each has a license, or an open question about it.
+   */
+  G17: {
+    severity: "acknowledgeable",
+    check: (m) => {
+      const asked = new Set(m.ofType("OpenQuestion").flatMap((q) => q.payload.about as string[]));
+      return m.ofType("Dataset")
+        .filter((d) => !d.payload.license && !asked.has(d.key))
+        .map((d) => ({ message: `Dataset ${d.key} has no known license.`, about: [d.key] }));
+    },
+  },
   G18: {
     severity: "blocking",
     check: (m) => m.entities.filter((e) => e.status === "stale").map((e) => ({ message: `${e.key} needs a refresh.`, about: [e.key] })),

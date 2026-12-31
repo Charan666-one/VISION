@@ -24,12 +24,15 @@ import type { ModelGateway } from "@vision/gateway";
 import type { EntityTypeName } from "@vision/model";
 import { NEXUS_VERSION, PROMPTS, SYSTEM } from "./prompts";
 import { NarrativesOut, RelationsOut } from "./schemas";
+import { findCycles } from "./cycles";
+import { roadmap } from "./roadmap";
+export { findCycles };
 
 /**
  * NEXUS in MapAndQuantify (Engine Contracts 8): dependencies and data flows between the parts
  * ATLAS designed, a deterministic cycle check over hard runtime dependencies (a cycle becomes an
  * open question; NEXUS never changes the architecture), then sections 16 and 17. The roadmap
- * (work packages, milestones, G5) belongs to Finalize and is not built yet.
+ * (milestones, work packages, G5, section 26) runs in Finalize (roadmap.ts).
  */
 
 const OWN: readonly EntityTypeName[] = ["Dependency", "DataFlow"];
@@ -53,49 +56,6 @@ const known = (s: Slice, types: readonly EntityTypeName[]) => (k: string) => {
   const e = s.byKey.get(keyOf(k));
   return e && types.includes(e.type) ? e.key : null;
 };
-
-/**
- * Cycles among hard runtime dependencies between components (G4, acknowledgeable). Returns each
- * cycle once, as the list of components in order. Deterministic (Tarjan's strongly connected components).
- */
-export function findCycles(edges: readonly { from: string; to: string }[]): string[][] {
-  const graph = new Map<string, string[]>();
-  for (const e of edges) {
-    if (!graph.has(e.from)) graph.set(e.from, []);
-    if (!graph.has(e.to)) graph.set(e.to, []);
-    graph.get(e.from)!.push(e.to);
-  }
-  let index = 0;
-  const idx = new Map<string, number>();
-  const low = new Map<string, number>();
-  const stack: string[] = [];
-  const onStack = new Set<string>();
-  const out: string[][] = [];
-  const visit = (v: string) => {
-    idx.set(v, index);
-    low.set(v, index++);
-    stack.push(v);
-    onStack.add(v);
-    for (const w of graph.get(v)!) {
-      if (!idx.has(w)) {
-        visit(w);
-        low.set(v, Math.min(low.get(v)!, low.get(w)!));
-      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, idx.get(w)!));
-    }
-    if (low.get(v) === idx.get(v)) {
-      const comp: string[] = [];
-      let w: string;
-      do {
-        w = stack.pop()!;
-        onStack.delete(w);
-        comp.push(w);
-      } while (w !== v);
-      if (comp.length > 1) out.push(comp.reverse());
-    }
-  };
-  for (const v of [...graph.keys()].sort()) if (!idx.has(v)) visit(v);
-  return out;
-}
 
 async function relations(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   let s = await buildSlice(ctx.db, ctx.job.project_id, READS);
@@ -186,7 +146,10 @@ async function relations(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   return ok;
 }
 
-export function nexusHandlers(gw: ModelGateway): HandlerRegistry {
-  const env: Env = { gw };
-  return { "NEXUS.relations": { version: NEXUS_VERSION, run: (ctx: TaskContext) => guarded(() => relations(env, ctx)) } };
+export function nexusHandlers(gw: ModelGateway, opts: { today?: () => Date } = {}): HandlerRegistry {
+  const env = { gw, today: opts.today ?? (() => new Date()) };
+  return {
+    "NEXUS.relations": { version: NEXUS_VERSION, run: (ctx: TaskContext) => guarded(() => relations(env, ctx)) },
+    "NEXUS.roadmap": { version: NEXUS_VERSION, run: (ctx: TaskContext) => guarded(() => roadmap(env, ctx)) },
+  };
 }

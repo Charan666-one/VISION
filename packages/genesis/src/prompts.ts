@@ -83,4 +83,8 @@ Change only what the answers require. Never contradict an answer.`,
 §6 Non-functional requirements: the qualities that matter most and why, and which categories were considered unimportant.
 In "mentions", list the keys of every item the text draws on. Do not invent facts beyond the items.`,
   },
+  overview: {
+    version: "genesis.overview@1",
+    task: `Task: rewrite blueprint section 1 "Project overview" (150–280 words) now that the blueprint is complete, in plain English for the user's skill level: what is being built, for whom and why; the feasibility verdict and what it requires; the shape of the design (the main components and the key choices made); and the roadmap's first demonstrable version with the deadline fit exactly as stated. Use only what is listed; state numbers exactly as listed; never call the plan comfortable or on track when the deadline fit says it exceeds the deadline. Mention the keys you draw on.`,
+  },
 } as const;

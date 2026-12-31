@@ -5,6 +5,7 @@ import * as R from "./payloads/research";
 import * as V from "./payloads/validate";
 import * as A from "./payloads/architecture";
 import * as EV from "./payloads/evolve";
+import * as F from "./payloads/finalize";
 
 /**
  * The entity type registry: every type of Project Model Spec v1.3 (Sections 5–6), with its key
@@ -187,7 +188,7 @@ const DEFS: Record<EntityTypeName, Def> = {
     }),
     payload: V.Risk,
   },
-  TestStrategyItem: { prefix: "TST", pack: "software", ownership: single("VERITAS"), payload: null },
+  TestStrategyItem: { prefix: "TST", pack: "software", ownership: single("VERITAS"), payload: F.TestStrategyItem },
 
   Component: { prefix: "CMP", pack: "software", ownership: single("ATLAS"), payload: A.Component },
   Responsibility: {
@@ -316,8 +317,18 @@ const DEFS: Record<EntityTypeName, Def> = {
       { field: "score_changes.decision", targets: ["Decision"], many: true },
     ],
   },
-  Milestone: { prefix: "MLS", pack: "software", ownership: single("NEXUS"), payload: null },
-  WorkPackage: { prefix: "WP", pack: "software", ownership: single("NEXUS"), payload: null },
+  Milestone: { prefix: "MLS", pack: "software", ownership: single("NEXUS"), payload: F.Milestone },
+  WorkPackage: {
+    prefix: "WP",
+    pack: "software",
+    ownership: single("NEXUS"),
+    payload: F.WorkPackage,
+    refFields: [
+      { field: "milestone", targets: ["Milestone"], many: false },
+      { field: "covers", targets: ["Component"], many: true },
+      { field: "assignee", targets: ["TeamMember"], many: false },
+    ],
+  },
 
   SystemInput: { prefix: "SIN", pack: "software", ownership: single("GENESIS"), payload: M1.SystemInput },
   ProcessingStep: {

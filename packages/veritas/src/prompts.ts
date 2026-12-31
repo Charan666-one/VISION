@@ -57,4 +57,21 @@ Be specific to this project; generic risks ("scope creep") only with a concrete 
 - section 12 "Technical feasibility assessment" (150–300 words): the findings by dimension, the effort against available time, the main risks, and the verdict with its reasoning and required changes.
 Mention the keys you draw on. Do not invent facts, numbers or sources.`,
   },
+  tests: {
+    version: "veritas.tests@1",
+    task: `Task: design the testing strategy for this blueprint: how the team will check, once it is built, that the system does what the requirements say. Describe the tests; do not write test code or scripts.
+tests (8 to 16): level (unit, integration, system, acceptance, performance, security, usability); description (what is tested, one or two sentences); method (how: the kind of test, the data or conditions it uses); exit_criterion (the measurable result that counts as passing); verifies: the keys of the requirements (FR-…, NFR-…) and interfaces (IFC-…) it checks. Every must-have requirement listed must be verified by at least one test. Use the requirements' acceptance criteria; for an NFR without a target, make the exit criterion measurable and say it is proposed.
+mitigations: only for the risks listed under "Risks needing a mitigation" (if any): the risk key, a mitigation and a contingency.`,
+  },
+  cover: {
+    version: "veritas.cover@1",
+    task: `Task: these must-have requirements are not verified by any test yet. For each, design one test that verifies it: level, description, method, exit_criterion, verifies (the requirement key, and an interface key if relevant). Describe the test; do not write code.`,
+  },
+  finalNarratives: {
+    version: "veritas.final_narratives@1",
+    task: `Task: write two blueprint sections as prose for the user's skill level, using only what is listed above:
+- section 23 "Risk analysis" (150–300 words): the risks from the highest score down, what each would affect, and its mitigation; name the risks scoring 15 or more first and plainly.
+- section 27 "Testing and evaluation strategy" (150–300 words): the tests by level, what they verify, and the coverage of the must-have requirements exactly as computed.
+Mention the keys you draw on. State numbers exactly as listed. Do not invent tests, risks or numbers.`,
+  },
 } as const;

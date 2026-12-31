@@ -10,6 +10,7 @@ import {
   serializeBrief,
   submitInBatches,
   normalizeKeys,
+  narrativeOp,
   type Basis,
   type Op,
   type ProjectContextView,
@@ -18,7 +19,7 @@ import {
 import { GatewayError, type ModelGateway } from "@vision/gateway";
 import { REGISTRY, type EntityTypeName } from "@vision/model";
 import { GENESIS_VERSION, PROMPTS, SYSTEM } from "./prompts";
-import { ApplyOut, ClassifyOut, IntentOut, NarrativesOut, QuestionsOut, RequirementsOut, SketchOut } from "./schemas";
+import { ApplyOut, ClassifyOut, IntentOut, NarrativesOut, OverviewOut, QuestionsOut, RequirementsOut, SketchOut } from "./schemas";
 
 /** The entity types GENESIS reconstructs (Engine Contracts 3, "Owns"). */
 export const RECONSTRUCTION_TYPES: readonly EntityTypeName[] = [
@@ -463,6 +464,41 @@ async function narratives(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   return ok;
 }
 
+/**
+ * Finalize, step 2 (Workflow Spec 3; E10): GENESIS rewrites §1 from the verdict, the top-level
+ * components, the decisions and the roadmap. Staleness propagation is not built yet, so no other
+ * narrative is marked stale and §1 is the only one refreshed here.
+ */
+async function refreshNarratives(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
+  const reads: EntityTypeName[] = [...READS, "FeasibilityVerdict", "Component", "Decision", "TechnologyOption", "Milestone"];
+  const slice = await buildSlice(ctx.db, ctx.job.project_id, reads);
+  const pl = (e: { payload: unknown }) => e.payload as Record<string, unknown>;
+  const name = (k: unknown) => { const e = slice.byKey.get(String(k)); return e ? `${e.key} ${pl(e).name}` : "none"; };
+  const verdict = slice.ofType("FeasibilityVerdict")[0];
+  const fit = String(slice.ofType("SectionNarrative").find((n) => pl(n).section === 26)?.payload.text ?? "").split("\n")[0]!;
+  const recon = slice.entities.filter((e) => ["ProjectContext", "Problem", "Objective", "UserPersona", "Feature"].includes(e.type));
+  const user = [
+    intake(slice).text,
+    `The confirmed reconstruction:\n${serializeBrief(recon, [], 200)}`,
+    verdict ? `Feasibility verdict [${verdict.key}]: ${pl(verdict).verdict}. Required changes: ${(pl(verdict).required_changes as string[]).join("; ") || "none"}` : "Feasibility verdict: none.",
+    `Components:\n${slice.ofType("Component").map((c) => `[${c.key}] ${pl(c).name}${pl(c).is_external ? " (external)" : ""}: ${String(pl(c).purpose).slice(0, 120)}`).join("\n")}`,
+    `Key decisions:\n${slice.ofType("Decision").map((d) => `[${d.key}] ${pl(d).question} Chosen: ${name(pl(d).chosen ?? pl(d).recommended)}${pl(d).chosen ? "" : " (recommended, not yet chosen)"}`).join("\n") || "none"}`,
+    `Roadmap:\n${slice.ofType("Milestone").sort((a, b) => Number(pl(a).sequence) - Number(pl(b).sequence)).map((m) => `[${m.key}] ${pl(m).sequence}. ${pl(m).name}${pl(m).demonstrable ? " (demonstrable)" : ""}, target ${pl(m).target_date ?? "not computed"}: ${pl(m).goal}`).join("\n") || "not planned"}`,
+    fit ? fit : "Deadline fit: not computed.",
+    PROMPTS.overview.task,
+  ].join("\n\n");
+  const { data, calls } = await callStructured(env.gw, {
+    tier: "F", schemaName: "overview", schema: OverviewOut, system: SYSTEM, user,
+    maxOutputTokens: 1600, reasoningEffort: "low", meta: meta(ctx, PROMPTS.overview.version), signal: ctx.signal, onWait: ctx.extendDeadline,
+  });
+  const payload = { section: 1, text: normalizeKeys(data.text), mentions: [...new Set(data.mentions.map(normalizeKeys))].filter((k) => slice.byKey.has(k)), not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
+  const r = await submitInBatches(ctxWith(ctx, PROMPTS.overview.version, calls.at(-1)?.modelId), "GENESIS",
+    [narrativeOp(slice.ofType("SectionNarrative").find((x) => pl(x).section === 1), payload, "new:1", "Rewritten at Finalize from the verdict, the design and the roadmap.")]);
+  if (!r.ok) return fail(describeRejection(r.result), false);
+  await ctx.progress(1, 1, "section 1 rewritten from the finished blueprint · no other narrative is marked stale");
+  return ok;
+}
+
 // ---------------------------------------------------------------- registry
 
 export function genesisHandlers(gw: ModelGateway): HandlerRegistry {
@@ -474,6 +510,7 @@ export function genesisHandlers(gw: ModelGateway): HandlerRegistry {
     "GENESIS.select_questions": h(selectQuestions),
     "GENESIS.apply_answers": h(applyAnswers),
     "GENESIS.narratives": h(narratives),
+    "GENESIS.refresh_overview": h(refreshNarratives),
   };
 }
 

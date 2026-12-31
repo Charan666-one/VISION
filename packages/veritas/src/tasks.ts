@@ -24,6 +24,7 @@ import type { ModelGateway } from "@vision/gateway";
 import type { EntityTypeName } from "@vision/model";
 import { PROMPTS, SYSTEM, VERITAS_VERSION } from "./prompts";
 import { CheckOut, NarrativesOut, Pass1AOut, Pass1BOut, verdictOut } from "./schemas";
+import { finalize } from "./finalize";
 
 /**
  * VERITAS in Validate (Engine Contracts 6): checks that ORACLE's claims are supported by the
@@ -342,6 +343,7 @@ export function veritasHandlers(gw: ModelGateway, opts: { today?: () => Date } =
     "VERITAS.check_claims": h(checkClaims),
     "VERITAS.validation_pass_1": h(pass1),
     "VERITAS.verdict_and_narratives": h(verdictAndNarratives),
+    "VERITAS.finalize": h(finalize),
   };
 }
 

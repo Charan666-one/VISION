@@ -13,3 +13,4 @@ export * from "./workflow/gates";
 export * from "./workflow/orchestrator";
 export * from "./workflow/queue";
 export * from "./cost";
+export * from "./audit";

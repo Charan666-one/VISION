@@ -3,7 +3,7 @@ import { opt, range, ref, str, txt } from "../primitives";
 
 /**
  * Payload schemas for the Validate stage (Project Model Spec 5.5, VERITAS; Estimate from 5.8,
- * QUANTUM). TestStrategyItem and ExperimentPlan come with Finalize.
+ * QUANTUM). TestStrategyItem is in finalize.ts; ExperimentPlan is not built yet.
  */
 
 export const FeasibilityFinding = z.strictObject({

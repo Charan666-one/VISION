@@ -74,7 +74,8 @@ export const STAGE_TASKS: Partial<Record<Stage, TaskSpec[][]>> = {
   Merge: [[t("CORE", "merge", 10_000)]],
   Finalize: [
     [t("VERITAS", "finalize"), t("NEXUS", "roadmap"), t("COGNITO", "refresh")],
-    [t("CORE", "refresh_narratives", 30_000)],
+    // Spec: "every owner refreshes its stale narratives; GENESIS refreshes §1". Staleness is not built, so only §1 (D36).
+    [t("GENESIS", "refresh_overview", 30_000)],
     [t("CORE", "audit", 10_000)],
   ],
   FeasibilityReport: [[t("CORE", "mark_design_sections_na", 5_000)], [t("VERITAS", "feasibility_questions")], [t("CORE", "audit_feasibility", 10_000)]],

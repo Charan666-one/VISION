@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loose } from "@vision/engine-kit";
 
 /**
  * What VERITAS asks the model for (Engine Contracts 6). Code decides what is kept. Key lists are
@@ -57,4 +58,23 @@ export const verdictOut = (options: readonly [string, ...string[]]) =>
 
 export const NarrativesOut = z.strictObject({
   sections: z.array(z.strictObject({ section: z.number().int().min(10).max(12), text: s(2400), mentions: keys(60) })).max(3),
+});
+
+const test = z.strictObject({
+  level: loose(["unit", "integration", "system", "acceptance", "performance", "security", "usability"], "system"),
+  description: s(480),
+  method: s(290),
+  exit_criterion: s(290),
+  verifies: keys(20),
+});
+
+export const TestsOut = z.strictObject({
+  tests: z.array(test).max(24),
+  mitigations: z.array(z.strictObject({ risk: s(16), mitigation: s(550), contingency: s(550).nullable() })).max(12),
+});
+
+export const CoverOut = z.strictObject({ tests: z.array(test).max(16) });
+
+export const FinalNarrativesOut = z.strictObject({
+  sections: z.array(z.strictObject({ section: z.number().int().min(23).max(27), text: s(2600), mentions: keys(60) })).min(2).max(2),
 });
