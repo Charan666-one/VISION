@@ -68,10 +68,10 @@ mitigations: only for the risks listed under "Risks needing a mitigation" (if an
     task: `Task: these must-have requirements are not verified by any test yet. For each, design one test that verifies it: level, description, method, exit_criterion, verifies (the requirement key, and an interface key if relevant). Describe the test; do not write code.`,
   },
   finalNarratives: {
-    version: "veritas.final_narratives@1",
+    version: "veritas.final_narratives@2",
     task: `Task: write two blueprint sections as prose for the user's skill level, using only what is listed above:
 - section 23 "Risk analysis" (150–300 words): the risks from the highest score down, what each would affect, and its mitigation; name the risks scoring 15 or more first and plainly.
 - section 27 "Testing and evaluation strategy" (150–300 words): the tests by level, what they verify, and the coverage of the must-have requirements exactly as computed.
-Mention the keys you draw on. State numbers exactly as listed. Do not invent tests, risks or numbers.`,
+Mention the keys you draw on. State numbers exactly as listed. Do not invent tests, risks or numbers. A risk was written before the current figures: where its statement quotes a different effort or time figure, use the current figures and say the estimate has since changed. Start with the prose, not a title.`,
   },
 } as const;

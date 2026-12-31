@@ -110,18 +110,21 @@ export function planRoadmap(input: PlanInput): Plan {
     fixes.push(`kept the cycle ${cycle.join(" ↔ ")} in one work package`);
   }
   packages = packages.filter((w) => w.covers.length);
-  // Order: what a component needs is built no later than the component (pull prerequisites earlier).
+  // Order (G5): what a component needs is started no later than any package that builds the
+  // component. A component may be built over several packages; the earliest one counts, so only
+  // that one is pulled earlier.
   const covering = (k: string) => packages.filter((w) => w.covers.includes(k));
+  const earliest = (k: string, but: PlannedPackage) => covering(k).filter((b) => b !== but).sort((x, y) => x.milestone - y.milestone || packages.indexOf(x) - packages.indexOf(y));
   for (let changed = true, guard = 0; changed && guard < 100; guard++) {
     changed = false;
     for (const d of hard) {
       for (const a of covering(d.from)) {
-        for (const b of covering(d.to)) {
-          if (a !== b && b.milestone > a.milestone) {
-            fixes.push(`moved "${b.name}" to milestone ${a.milestone}: ${d.from} needs ${d.to}`);
-            b.milestone = a.milestone;
-            changed = true;
-          }
+        if (a.covers.includes(d.to)) continue;
+        const b = earliest(d.to, a)[0];
+        if (b && b.milestone > a.milestone) {
+          fixes.push(`moved "${b.name}" to milestone ${a.milestone}: ${d.from} needs ${d.to}`);
+          b.milestone = a.milestone;
+          changed = true;
         }
       }
     }
@@ -146,8 +149,18 @@ export function planRoadmap(input: PlanInput): Plan {
     if (packages[before]!.milestone > packages[after]!.milestone || reaches(after, before)) return;
     edges.add(`${before}>${after}`);
   };
+  // For each package that builds a component, one package that builds what it needs comes first:
+  // the earliest that can without a cycle.
   for (const d of hard) {
-    for (const a of covering(d.from)) for (const b of covering(d.to)) addEdge(packages.indexOf(b), packages.indexOf(a));
+    for (const a of covering(d.from)) {
+      if (a.covers.includes(d.to)) continue;
+      const ai = packages.indexOf(a);
+      for (const b of earliest(d.to, a).filter((x) => x.milestone <= a.milestone)) {
+        const bi = packages.indexOf(b);
+        if (edges.has(`${bi}>${ai}`) || reaches(bi, ai)) break;
+        if (!reaches(ai, bi)) { addEdge(bi, ai); break; }
+      }
+    }
   }
   const byName = new Map(packages.map((w, i) => [w.name.toLowerCase(), i]));
   input.workPackages.forEach((w) => {
@@ -316,7 +329,7 @@ export async function roadmap(env: Env, ctx: TaskContext): Promise<TaskOutcome> 
   const mls = s.ofType("Milestone").sort((a, b) => Number(p(a).sequence) - Number(p(b).sequence));
   const wps = s.ofType("WorkPackage");
   const lines = mls.map((m) => {
-    const inM = wps.filter((w) => p(w).milestone === m.key).map((w) => `  [${w.key}] ${p(w).name}: builds ${(p(w).covers as string[]).join(", ")}${s.relations.some((r) => r.to_key === w.key && r.link_type === "precedes") ? ` (after ${s.relations.filter((r) => r.to_key === w.key && r.link_type === "precedes").map((r) => r.from_key).join(", ")})` : ""}`);
+    const inM = wps.filter((w) => p(w).milestone === m.key).map((w) => `  [${w.key}] ${p(w).name}: builds ${(p(w).covers as string[]).join(", ")}${s.relations.some((r) => r.to_key === w.key && r.link_type === "precedes") ? ` (starts only after ${s.relations.filter((r) => r.to_key === w.key && r.link_type === "precedes").map((r) => r.from_key).join(" and ")} ${s.relations.filter((r) => r.to_key === w.key && r.link_type === "precedes").length > 1 ? "are" : "is"} done)` : " (no work package must finish first)"}`);
     return `[${m.key}] ${p(m).sequence}. ${p(m).name}${p(m).demonstrable ? " (demonstrable)" : ""}: ${p(m).goal} Target date: ${p(m).target_date ?? "not computed"}. About ${sch.hours[Number(p(m).sequence) - 1] ?? 0} h.\n${inM.join("\n")}`;
   });
   const n = await call(env, ctx, "F", "nexus_roadmap_narrative", RoadmapNarrativeOut,

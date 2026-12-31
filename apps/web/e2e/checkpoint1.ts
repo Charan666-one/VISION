@@ -20,6 +20,7 @@ import { fakeWeb } from "../../../packages/research/test/fixtures";
 import { VALIDATE_SCRIPT } from "../../../packages/veritas/test/script";
 import { ARCHITECT_SCRIPT } from "../../../packages/atlas/test/script";
 import { EVOLVE_SCRIPT } from "../../../packages/evolve/test/script";
+import { FINALIZE_SCRIPT } from "../../../packages/nexus/test/script";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
@@ -48,9 +49,9 @@ async function startPostgres(): Promise<string> {
   return `postgres://postgres@localhost:${port}/vision_e2e`;
 }
 
-/** The scripted model (all three built engines), slowed down so the live steps can be seen. */
+/** The scripted model (every built engine), slowed down so the live steps can be seen. */
 function slowScripted(ms: number): Transport {
-  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT, ...ARCHITECT_SCRIPT, ...EVOLVE_SCRIPT });
+  const { transport } = fakeModel({ ...COGNITO_SCRIPT, ...ORACLE_SCRIPT, ...VALIDATE_SCRIPT, ...ARCHITECT_SCRIPT, ...EVOLVE_SCRIPT, ...FINALIZE_SCRIPT });
   return async (url, init) => {
     await new Promise((r) => setTimeout(r, ms));
     return transport(url, init);
@@ -314,12 +315,29 @@ async function main() {
   await page.getByText("Deferred", { exact: true }).waitFor();
   step("Checkpoint 4 finished: variant deferred, one enhancement rejected");
 
+  // Finalize runs (scripted): roadmap, tests, knowledge refresh, §1, audit; Render waits for HOLO
+  await page.goto(`${projectUrl}?view=plan`);
+  await page.getByRole("heading", { name: "Roadmap & tests" }).waitFor();
+  await page.getByText("Finalized · documents not built yet").waitFor({ timeout: 120000 });
+  await page.getByText("Deadline fit", { exact: true }).waitFor();
+  await page.getByText(/must-have requirements? (is|are) verified by at least one test/).waitFor();
+  await page.getByText(/demonstrable/).first().waitFor();
+  await page.getByText(/sections are at basic depth in this version/).waitFor();
+  if (await page.getByText("No roadmap yet.").count()) throw new Error("roadmap missing");
+  await shot("07j-roadmap");
+  await page.locator("#tests").scrollIntoViewIfNeeded();
+  await shot("07k-tests");
+  step("Finalize wrote the roadmap with the deadline fit, the test strategy with coverage, and section 28");
+
   await page.goto(`${projectUrl}?view=overview`);
   await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
-  await page.getByText(/waits here for COGNITO's refresh, NEXUS's roadmap, VERITAS's finalize/).waitFor();
-  await page.waitForFunction(() => document.body.innerText.includes("§22") && document.body.innerText.includes("§25"), null, { timeout: 10000 });
-  await shot("07i-overview-after-cp4");
-  step("overview shows sections 1–25 and Finalize waiting for its steps");
+  await page.getByText(/waits here for HOLO's render/).waitFor();
+  for (const n of [1, 22, 23, 25, 26, 27, 28]) await page.getByText(`§${n}`, { exact: true }).first().waitFor({ timeout: 10000 });
+  await shot("07i-overview-after-finalize");
+  step("overview shows all 28 sections and Render waiting for HOLO");
+
+  const { rows: [n28] } = await db.query(`SELECT count(DISTINCT (payload->>'section')::int) AS n FROM entities WHERE type = 'SectionNarrative' AND status IN ('proposed', 'confirmed')`);
+  if (Number(n28.n) !== 28) throw new Error(`expected 28 sections, got ${n28.n}`);
 
   // The decisions and the baseline are in the database
   const { rows: decisions } = await db.query(`SELECT checkpoint, decision, differs_from_recommendation AS d FROM checkpoint_decisions ORDER BY decided_at`);

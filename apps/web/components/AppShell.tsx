@@ -15,7 +15,7 @@ export function AppShell({
   decision,
 }: {
   children: React.ReactNode;
-  project?: { id: string; name: string; stage: { done: number; waiting: boolean }; current: "overview" | "understanding" | "research" | "architecture" | "evolution"; cp1Waiting: boolean; cp2Waiting?: boolean; cp3Waiting?: boolean; cp4Waiting?: boolean; designed?: boolean; evolving?: boolean };
+  project?: { id: string; name: string; stage: { done: number; waiting: boolean }; current: "overview" | "understanding" | "research" | "architecture" | "evolution" | "plan"; cp1Waiting: boolean; cp2Waiting?: boolean; cp3Waiting?: boolean; cp4Waiting?: boolean; designed?: boolean; evolving?: boolean; finalizing?: boolean };
   sectionNav?: React.ReactNode;
   decision?: React.ReactNode;
 }) {
@@ -27,6 +27,7 @@ export function AppShell({
         { key: "architecture", label: "Architecture", href: project.designed ? `/projects/${project.id}?view=${project.cp3Waiting ? "decisions" : "architecture"}` : undefined },
         { key: "analysis", label: "Analysis" },
         { key: "evolution", label: "Evolution", href: project.evolving ? `/projects/${project.id}?view=improvements` : undefined },
+        { key: "plan", label: "Roadmap & tests", href: project.finalizing ? `/projects/${project.id}?view=plan` : undefined },
         { key: "blueprint", label: "Blueprint" },
         { key: "exports", label: "Exports & sharing" },
       ]

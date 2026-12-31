@@ -37,7 +37,7 @@ milestones (2 to 5, in order): name; goal (one or two sentences: what works at t
 work_packages (4 to 14): name; description (what gets built, in one or two sentences); milestone (its number, 1 = first); covers: the component keys (CMP-…) it builds, 1 to 3; after: the names of other work packages that must be finished first, if any. Every component listed must be covered by at least one work package. Build what a component depends on (hard dependencies) no later than the component itself.`,
   },
   roadmapNarrative: {
-    version: "nexus.roadmap_narrative@1",
-    task: `Task: write blueprint section 26 "Implementation roadmap" (150–300 words) as prose for the user's skill level, using only the roadmap listed above: the milestones in order with what each delivers, the first demonstrable version, how the dependencies decide the order, and what the deadline fit means for the plan. State the target dates and the deadline fit exactly as listed; never change a number or call the plan comfortable when it exceeds the deadline. Mention the keys you draw on.`,
+    version: "nexus.roadmap_narrative@2",
+    task: `Task: write blueprint section 26 "Implementation roadmap" (150–300 words) as prose for the user's skill level, using only the roadmap listed above: the milestones in order with what each delivers, the first demonstrable version, how the dependencies decide the order, and what the deadline fit means for the plan. State the target dates and the deadline fit exactly as listed; never change a number or call the plan comfortable when it exceeds the deadline. Describe the build order only as listed ("starts only after"); claim no other dependency. Mention the keys you draw on. Start with the prose, not a title.`,
   },
 } as const;

@@ -87,6 +87,51 @@ describe("gate G5", () => {
     const good = view([...base, e("WP-001", "WorkPackage", { milestone: "MLS-001", covers: ["CMP-001"] }), e("WP-002", "WorkPackage", { milestone: "MLS-001", covers: ["CMP-002"] })], [["WP-002", "WP-001"]]);
     expect(runGates(good, ["G5"])[0]!.violations).toHaveLength(0);
     expect(runGates(view(base), ["G5"])[0]!.violations[0]!.message).toContain("no roadmap");
+    // CMP-002 first built in WP-002 (before WP-001) and extended later in WP-003: fine.
+    const extended = view([...base, e("WP-001", "WorkPackage", { milestone: "MLS-001", covers: ["CMP-001"] }), e("WP-002", "WorkPackage", { milestone: "MLS-001", covers: ["CMP-002"] }), e("WP-003", "WorkPackage", { milestone: "MLS-002", covers: ["CMP-002"] })], [["WP-002", "WP-001"]]);
+    expect(runGates(extended, ["G5"])[0]!.violations).toHaveLength(0);
+  });
+});
+
+describe("shared components (found live)", () => {
+  it("plans an order G5 accepts when a component is built first and extended later", () => {
+    const cmp = (n: number) => `CMP-00${n}`;
+    const hard = [[1, 2], [1, 3], [1, 4], [3, 2], [4, 2], [4, 5]].map(([f, t]) => ({ from: cmp(f!), to: cmp(t!) }));
+    const plan = planRoadmap({
+      milestones: [{ name: "Core", goal: "g", demonstrable: true }, { name: "Sync", goal: "g", demonstrable: true }],
+      workPackages: [
+        { name: "Store", description: "d", milestone: 1, covers: [cmp(2)], after: [] },
+        { name: "Scheduler", description: "d", milestone: 1, covers: [cmp(3)], after: ["Store"] },
+        { name: "Progress", description: "d", milestone: 1, covers: [cmp(4)], after: ["Store", "Notifications"] },
+        { name: "UI", description: "d", milestone: 1, covers: [cmp(1)], after: ["Store", "Scheduler", "Progress", "Sync in app"] },
+        { name: "Notifications", description: "d", milestone: 1, covers: [cmp(5)], after: [] },
+        { name: "Notify in UI", description: "d", milestone: 1, covers: [cmp(1), cmp(5)], after: ["UI", "Notifications"] },
+        // Extends the store and the UI, and also touches the sync API built later.
+        { name: "Sync in app", description: "d", milestone: 1, covers: [cmp(1), cmp(2), cmp(6)], after: ["Store", "Scheduler", "Progress"] },
+        { name: "Sync API", description: "d", milestone: 2, covers: [cmp(6)], after: [] },
+      ],
+      components: [1, 2, 3, 4, 5, 6].map((n) => ({ key: cmp(n), name: cmp(n) })),
+      hard,
+    });
+    const e = (key: string, type: string, payload: Record<string, unknown>) => ({ key, type, payload }) as unknown as StoredEntity;
+    const wk = (i: number) => `WP-${String(i + 1).padStart(3, "0")}`;
+    const entities = [
+      ...plan.milestones.map((_, i) => e(`MLS-00${i + 1}`, "Milestone", { sequence: i + 1 })),
+      ...plan.packages.map((w, i) => e(wk(i), "WorkPackage", { milestone: `MLS-00${w.milestone}`, covers: w.covers })),
+      ...hard.map((d, i) => e(`DEP-00${i + 1}`, "Dependency", { ...d, strength: "hard" })),
+    ];
+    const rel = plan.packages.flatMap((w, i) => w.after.map((j) => [wk(j), wk(i)] as [string, string]));
+    const view: ModelView = {
+      entities, relations: [] as never, ofType: (t) => entities.filter((x) => x.type === t),
+      outgoing: (k, lt) => (lt === "precedes" ? rel.filter(([f]) => f === k).map(([, t]) => t) : []),
+      incoming: (k, lt) => (lt === "precedes" ? rel.filter(([, t]) => t === k).map(([f]) => f) : []),
+    };
+    expect(runGates(view, ["G5"])[0]!.violations).toEqual([]);
+    // The order respects the needs: the store before the scheduler, notifications before progress.
+    const at = (name: string) => plan.order.indexOf(plan.packages.findIndex((w) => w.name === name));
+    expect(at("Store")).toBeLessThan(at("Scheduler"));
+    expect(at("Notifications")).toBeLessThan(at("Progress"));
+    expect(at("Progress")).toBeLessThan(at("UI"));
   });
 });
 
@@ -145,7 +190,7 @@ describe("Finalize", () => {
     expect(tst.filter((t) => t.payload.description === "A student builds a plan from three exams.")).toHaveLength(1);
     const musts = [...of("FunctionalRequirement"), ...of("NonFunctionalRequirement")].filter((r) => r.payload.priority === "must");
     expect(musts.every((r) => rels.some((x) => x.link_type === "verifies" && x.to_key === r.key))).toBe(true);
-    expect(nar(27)).toBe(`Coverage: ${musts.length} of ${musts.length} must-have requirements are verified by at least one test.\n\nSection 27 as prose.`);
+    expect(nar(27)).toBe(`Coverage: ${musts.length} of ${musts.length} must-have requirement${musts.length === 1 ? " is" : "s are"} verified by at least one test.\n\nSection 27 as prose.`);
     expect(nar(23)).toBe("Section 23 as prose.");
 
     // COGNITO: one prerequisite for an uncovered chosen technology (duplicate and unknown dropped), team skill not assumed.
@@ -153,7 +198,8 @@ describe("Finalize", () => {
     expect(added).toHaveLength(1);
     expect(added[0]!.payload).toMatchObject({ team_has_it: "unknown", learning_effort: { low: 10, likely: 20, high: 30, unit: "hours" } });
     expect(of("OpenQuestion").some((q) => String(q.payload.question).startsWith(LEARNING_NOT_ESTIMATED))).toBe(true);
-    expect(nar(8)).toBe("Section 8, refreshed.");
+    // The new paragraph is added after what §8 already said.
+    expect(nar(8)).toMatch(/^Two skills matter[\s\S]+\n\nSection 8, refreshed\.$/);
 
     // §1 rewritten by GENESIS; §28 assembled by CORE, listing questions, findings and the depth note.
     expect(nar(1)).toBe("The project overview, rewritten from the finished blueprint.");

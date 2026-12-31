@@ -190,10 +190,25 @@ async function linkResources(ctx: TaskContext): Promise<TaskOutcome> {
 export const LEARNING_NOT_ESTIMATED = "Learning time not in the estimate:";
 
 /** A chosen technology counts as covered when a prerequisite's skill names it (its name before any bracket). */
+/** Words that say what kind of thing a technology is, not which one: they never show coverage. */
+const GENERIC = new Set(("database databases design mobile app apps application architecture based with framework library service services system engine local cloud data free tier "
+  + "rule rules heuristic heuristics api platform native open source the and for built simple custom plan model tool sdk web server storage sync notification notifications push "
+  + "basic approach pattern style layer integration extension encryption fixed intervals optional lightweight backend frontend self hosted cross via using plus algorithm algorithms solver").split(" "));
+const words = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[\u2010-\u2015]/g, "-").replace(/\be\.g\.,?/g, " ").split(/[^a-z0-9+#-]+/).flatMap((w) => [w, ...w.split("-")]).filter((w) => w.length >= 3 && !GENERIC.has(w));
+
+/**
+ * Whether a recorded skill already covers a technology: the same name, or a distinctive word of
+ * the name ("Realm", "Firebase", "spaced-repetition") in a skill. Generic words never count.
+ */
 export function coveredBy(techName: string, skills: readonly string[]): boolean {
   const core = techName.split("(")[0]!.trim().toLowerCase();
-  return !!core && skills.some((s) => s.toLowerCase().includes(core));
+  if (core && skills.some((s) => s.toLowerCase().includes(core))) return true;
+  const own = new Set(words(techName));
+  return own.size > 0 && skills.some((s) => words(s).some((w) => own.has(w)));
 }
+
+/** An architecture style or a technique is not a technology to learn (prompt cognito.refresh). */
+const STYLE = /\b(monolith\w*|microservices?|serverless|layered|client[- ]server|event[- ]driven|architecture style)\b/i;
 
 /**
  * Finalize (Engine Contracts 4): if Research left no concepts (COGNITO failed there), run the
@@ -208,7 +223,7 @@ async function refresh(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   if (!slice.ofType("Concept").length) return conceptsAndPrerequisites(env, ctx);
   const skills = slice.ofType("Prerequisite").map((q) => String(q.payload.skill));
   const chosen = slice.ofType("Decision").map((d) => slice.byKey.get(String(d.payload.chosen ?? d.payload.recommended ?? ""))).filter((t): t is NonNullable<typeof t> => !!t);
-  const open = chosen.filter((t) => !coveredBy(String(t.payload.name), skills));
+  const open = chosen.filter((t) => !(t.payload.category === "other" && STYLE.test(String(t.payload.name))) && !coveredBy(String(t.payload.name), skills));
   if (!open.length) {
     await ctx.progress(1, 1, `nothing to refresh: every chosen technology is covered by a prerequisite`);
     return ok;
@@ -255,9 +270,14 @@ async function refresh(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const r1 = await submitInBatches(withProducedBy(ctx, pr.version, r.calls.at(-1)?.modelId), "COGNITO", ops, { open_questions: questions });
   if (!r1.ok) return fail(describeRejection(r1.result), false);
   if (r.data.section_8) {
+    // The model writes only a paragraph about the new prerequisites; it is added to §8, so nothing
+    // already there is lost.
     const after = await buildSlice(ctx.db, projectId, reads);
     const known = new Set(after.entities.map((e) => e.key));
-    const payload = { section: 8, text: normalizeKeys(r.data.section_8.text), mentions: [...new Set(r.data.section_8.mentions.map(normalizeKeys))].filter((k) => known.has(k)), not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
+    const old = after.ofType("SectionNarrative").find((x) => x.payload.section === 8)?.payload as { text?: string; mentions?: string[] } | undefined;
+    const para = normalizeKeys(r.data.section_8.text).trim();
+    const text = old?.text ? `${old.text.trim()}\n\n${para}` : para;
+    const payload = { section: 8, text: text.slice(0, 6000), mentions: [...new Set([...(old?.mentions ?? []), ...r.data.section_8.mentions.map(normalizeKeys)])].filter((k) => known.has(k)).slice(0, 100), not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
     const r2 = await submitInBatches(withProducedBy(ctx, pr.version, r.calls.at(-1)?.modelId), "COGNITO",
       [narrativeOp(after.ofType("SectionNarrative").find((x) => x.payload.section === 8), payload, "new:1", "Refreshed after the technology decisions.")]);
     if (!r2.ok) return fail(describeRejection(r2.result), false);

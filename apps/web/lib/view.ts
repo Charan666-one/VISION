@@ -201,6 +201,21 @@ export interface EvolutionView {
   decided: boolean;
 }
 
+/** Finalize (Workflow Spec 3): the roadmap, the test strategy and the open questions. */
+export interface FinalizeView {
+  runs: EngineRun[];
+  milestones: { key: string; name: string; goal: string; sequence: number; targetDate: string | null; demonstrable: boolean; packages: { key: string; name: string; description: string; covers: Ref[]; after: Ref[]; effort: Range | null }[] }[];
+  /** NEXUS's computed deadline fit, the first line of §26. */
+  fit: string | null;
+  overrun: boolean;
+  tests: { key: string; level: string; description: string; method: string; exitCriterion: string; verifies: Ref[] }[];
+  /** VERITAS's computed coverage line, the first line of §27. */
+  coverage: string | null;
+  unverified: Ref[];
+  risks: { key: string; statement: string; score: number | null; mitigation: string | null }[];
+  narratives: { section: number; text: string }[];
+}
+
 export interface ArchitectureView {
   diagrams: DiagramView[];
   runs: EngineRun[];
@@ -235,6 +250,7 @@ export interface ProjectView {
   validation: ValidationView;
   architecture: ArchitectureView;
   evolution: EvolutionView;
+  finalize: FinalizeView;
   /** Engines the current stage is waiting for that this version does not have yet. */
   waitingFor: string[];
 }

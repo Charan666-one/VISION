@@ -9,7 +9,7 @@ VISION works *before* development starts. It does **not** write code, generate r
 
 ## Status
 
-**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO, ORACLE, VERITAS, QUANTUM, ATLAS, NEXUS, EVOLVE and HOLO's diagrams are built. The web app runs from a new idea through Checkpoint 1, Research, Validate, the Checkpoint 2 feasibility decision, the architecture design (with diagrams), the Checkpoint 3 key decisions and the Checkpoint 4 improvements. Adopting a proposal (Merge), Finalize and the documents (HOLO's render) are not built yet; after Checkpoint 4 a project waits at Finalize.
+**Building.** Phase 0 planning is mostly done (P0-6 to P0-10 remain). VISION CORE, GENESIS, COGNITO, ORACLE, VERITAS, QUANTUM, ATLAS, NEXUS, EVOLVE and HOLO's diagrams are built. The web app runs from a new idea through Checkpoint 1, Research, Validate, the Checkpoint 2 feasibility decision, the architecture design (with diagrams), the Checkpoint 3 key decisions, the Checkpoint 4 improvements and Finalize (roadmap, test strategy, risks and open questions), which completes all 28 sections. Adopting a proposal (Merge) and the documents (HOLO's render) are not built yet; after Finalize a project waits at Render.
 
 ## Documents
 
@@ -45,7 +45,7 @@ VISION CORE is being built in TypeScript (D20, D26):
 - [`packages/veritas`](packages/veritas): VERITAS, claim checks, assumption statuses, feasibility findings, differentiation, risks, the verdict (sections 10 to 12);
 - [`packages/quantum`](packages/quantum): QUANTUM, the effort range against available hours, the risk scores, per-component effort, monthly costs and the weighted decision scores (the model gives inputs, code computes);
 - [`packages/atlas`](packages/atlas): ATLAS, components, responsibilities, interfaces, data, technology decisions with options and criteria, infrastructure (sections 13 to 15 and 18 to 21; design only, never code);
-- [`packages/nexus`](packages/nexus): NEXUS, dependencies, data flows and a cycle check (sections 16 and 17);
+- [`packages/nexus`](packages/nexus): NEXUS, dependencies, data flows and a cycle check (sections 16 and 17), and the roadmap with its computed order, dates and deadline fit (section 26);
 - [`packages/evolve`](packages/evolve): EVOLVE, one alternative architecture and a short list of enhancements (sections 24 and 25), and CORE's deterministic impact reports;
 - [`packages/holo`](packages/holo): HOLO, diagrams drawn exactly from the Project Model (architecture, dependencies, data flows, data model), each with a table equivalent;
 - [`packages/worker`](packages/worker): the engine worker process that runs queued engine tasks;

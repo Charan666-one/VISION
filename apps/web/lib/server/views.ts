@@ -5,7 +5,7 @@ import { BUILT_TASKS } from "@vision/worker";
 import { db } from "./db";
 import { availableHours, pert } from "@vision/engine-kit";
 import { architectureDiagrams, toMermaid, toTable } from "@vision/holo";
-import type { ArchitectureView, Check, EvolutionView, ImpactView, ProposalState, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
+import type { ArchitectureView, Check, EvolutionView, FinalizeView, Range, Ref, ImpactView, ProposalState, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
 
 /** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
 const EVOLVE_TYPES = ["ArchitectureVariant", "Enhancement", "ImpactReport"];
@@ -183,7 +183,57 @@ export async function projectView(projectId: string): Promise<ProjectView | null
     validation: await validationView(projectId, active, liveRels),
     architecture: await architectureView(projectId, active, liveRels),
     evolution: await evolutionView(projectId, active, (PHASE[w?.state ?? "Intake"] ?? 0) >= 4),
+    finalize: await finalizeView(projectId, active, liveRels),
     waitingFor: await waitingFor(projectId, w?.state ?? null),
+  };
+}
+
+async function finalizeView(projectId: string, active: StoredEntity[], rels: StoredRelation[]): Promise<FinalizeView> {
+  const byKey = new Map(active.map((e) => [e.key, e]));
+  const of = (t: string) => active.filter((e) => e.type === t).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  const p = (e: StoredEntity) => e.payload as Record<string, unknown>;
+  const ref = (k: unknown): Ref => {
+    const e = byKey.get(String(k));
+    return { key: String(k), name: e ? String(p(e).name ?? p(e).statement ?? p(e).description ?? k) : String(k) };
+  };
+  const effortOf = (k: string) => {
+    const e = of("Estimate").find((x) => p(x).subject === k && p(x).quantity === "effort_hours");
+    return e ? (p(e).range as Range) : null;
+  };
+  const sum = (rs: (Range | null)[]): Range | null => {
+    const got = rs.filter((r): r is Range => r !== null);
+    return got.length === rs.length && got.length ? { low: got.reduce((a, r) => a + r.low, 0), likely: got.reduce((a, r) => a + r.likely, 0), high: got.reduce((a, r) => a + r.high, 0), unit: "hours" } : null;
+  };
+  const wps = of("WorkPackage");
+  const milestones = of("Milestone").sort((a, b) => Number(p(a).sequence) - Number(p(b).sequence)).map((m) => ({
+    key: m.key, name: String(p(m).name), goal: String(p(m).goal), sequence: Number(p(m).sequence), targetDate: (p(m).target_date as string | null) ?? null, demonstrable: p(m).demonstrable === true,
+    packages: wps.filter((w) => p(w).milestone === m.key).map((w) => {
+      const covers = (p(w).covers as string[]) ?? [];
+      return { key: w.key, name: String(p(w).name), description: String(p(w).description), covers: covers.map(ref), after: rels.filter((r) => r.link_type === "precedes" && r.to_key === w.key).map((r) => ref(r.from_key)), effort: sum(covers.map(effortOf)) };
+    }),
+  }));
+  const nar = (n: number) => of("SectionNarrative").find((x) => p(x).section === n);
+  const firstLine = (n: number, prefix: string) => {
+    const t = nar(n) ? String(p(nar(n)!).text) : "";
+    return t.startsWith(prefix) ? t.split("\n")[0]!.slice(prefix.length) : null;
+  };
+  const verified = new Set(rels.filter((r) => r.link_type === "verifies").map((r) => r.to_key));
+  const runs = await stageRuns(projectId, "Finalize");
+  const ORDER = ["finalize", "roadmap", "refresh", "refresh_overview", "audit"];
+  runs.sort((a, b) => ORDER.indexOf(a.task) - ORDER.indexOf(b.task));
+  return {
+    runs,
+    milestones,
+    fit: firstLine(26, "Deadline fit: "),
+    overrun: of("OpenQuestion").some((q) => p(q).state === "open" && String(p(q).question).startsWith("Deadline overrun:")),
+    tests: of("TestStrategyItem").map((t) => ({
+      key: t.key, level: String(p(t).level), description: String(p(t).description), method: String(p(t).method), exitCriterion: String(p(t).exit_criterion),
+      verifies: rels.filter((r) => r.link_type === "verifies" && r.from_key === t.key).map((r) => ref(r.to_key)),
+    })),
+    coverage: firstLine(27, "Coverage: "),
+    unverified: [...of("FunctionalRequirement"), ...of("NonFunctionalRequirement")].filter((r) => p(r).priority === "must" && !verified.has(r.key)).map((r) => ref(r.key)),
+    risks: of("Risk").map((r) => ({ key: r.key, statement: String(p(r).statement), score: (p(r).score as number | null) ?? null, mitigation: (p(r).mitigation as string | null) ?? null })).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
+    narratives: [23, 26, 27, 28].map(nar).filter((n): n is StoredEntity => !!n).map((n) => ({ section: Number(p(n).section), text: String(p(n).text) })),
   };
 }
 

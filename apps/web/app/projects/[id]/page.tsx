@@ -8,6 +8,7 @@ import { ResearchIndex, ResearchView } from "@/components/research/ResearchView"
 import { Feasibility, FeasibilityIndex } from "@/components/validation/Feasibility";
 import { ARCHITECTURE_INDEX, ArchitectureDesign, AreaIndex, DECISIONS_INDEX, KeyDecisions } from "@/components/architecture/Architecture";
 import { EVOLVE_INDEX, Evolution } from "@/components/evolve/Evolution";
+import { PLAN_INDEX, Plan } from "@/components/finalize/Plan";
 import { currentUser } from "@/lib/server/db";
 import { projectOwner, projectView } from "@/lib/server/views";
 
@@ -33,6 +34,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const atCp4 = w.state === "CP4" && w.status === "waiting";
   const designed = w.checkpointsDone >= 2;
   const evolving = w.checkpointsDone >= 3;
+  const finalizing = w.checkpointsDone >= 4;
   const beforeCp1 = w.state === "Intake" || w.state === "Clarify";
   // After Checkpoint 1 the reconstruction stays readable (and editable by you) under Understanding.
   const screen = beforeCp1
@@ -47,7 +49,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             ? "feasibility"
             : (requested === "decisions" || (atCp3 && !requested)) && designed
               ? "decisions"
-              : (requested === "improvements" || (atCp4 && !requested)) && evolving
+              : (requested === "plan" || (w.state === "Finalize" && !requested)) && finalizing
+                ? "plan"
+                : (requested === "improvements" || (atCp4 && !requested)) && evolving
                 ? "improvements"
                 : requested === "architecture" && designed
                   ? "architecture"
@@ -56,10 +60,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
   return (
     <AppShell
-      project={{ id, name, stage, current: screen === "overview" ? "overview" : screen === "research" || screen === "feasibility" ? "research" : screen === "decisions" || screen === "architecture" ? "architecture" : screen === "improvements" ? "evolution" : "understanding", cp1Waiting: atCp1, cp2Waiting: atCp2, cp3Waiting: atCp3, cp4Waiting: atCp4, designed, evolving }}
+      project={{ id, name, stage, current: screen === "overview" ? "overview" : screen === "research" || screen === "feasibility" ? "research" : screen === "decisions" || screen === "architecture" ? "architecture" : screen === "improvements" ? "evolution" : screen === "plan" ? "plan" : "understanding", cp1Waiting: atCp1, cp2Waiting: atCp2, cp3Waiting: atCp3, cp4Waiting: atCp4, designed, evolving, finalizing }}
       sectionNav={
         screen === "perception" ? <PerceptionIndex /> : screen === "research" ? <ResearchIndex /> : screen === "feasibility" ? <FeasibilityIndex />
-          : screen === "decisions" ? <AreaIndex entries={DECISIONS_INDEX} /> : screen === "architecture" ? <AreaIndex entries={ARCHITECTURE_INDEX} /> : screen === "improvements" ? <AreaIndex entries={EVOLVE_INDEX} /> : undefined
+          : screen === "decisions" ? <AreaIndex entries={DECISIONS_INDEX} /> : screen === "architecture" ? <AreaIndex entries={ARCHITECTURE_INDEX} /> : screen === "improvements" ? <AreaIndex entries={EVOLVE_INDEX} /> : screen === "plan" ? <AreaIndex entries={PLAN_INDEX} /> : undefined
       }
     >
       <LiveRefresh projectId={id} />
@@ -72,6 +76,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {screen === "decisions" && <KeyDecisions view={view} waiting={atCp3} />}
       {screen === "architecture" && <ArchitectureDesign view={view} />}
       {screen === "improvements" && <Evolution view={view} waiting={atCp4} />}
+      {screen === "plan" && <Plan view={view} />}
       {screen === "overview" && <ProjectOverview view={view} />}
     </AppShell>
   );

@@ -37,9 +37,9 @@ export const PROMPTS = {
 - section_8: 80–200 words on the knowledge prerequisites: which skills matter most, where the gaps are or are not yet known, and what that means for the plan. Do not recommend specific courses or links.`,
   },
   refresh: {
-    version: "cognito.refresh@1",
+    version: "cognito.refresh@2",
     task: `Task: the technology decisions are now made. For each chosen technology listed under "Not covered yet", decide whether the team needs a skill that the prerequisites above do not already cover. A choice that needs no new skill (for example an architecture style, or a technique already covered) needs no prerequisite: leave it out.
 - prerequisites (at most 4): skill; required_level (basic, working, advanced); team_has_it: "yes", "partly" or "no" ONLY if a listed team member skill supports it (give that skill exactly in supporting_skill), otherwise "unknown" with supporting_skill null; learning_effort in hours (low ≤ likely ≤ high) for someone at the team's level; for_technology: the TEC key.
-- section_8: only if you list at least one prerequisite, rewrite blueprint section 8 "Knowledge prerequisites" (80–200 words) covering the earlier prerequisites and the new ones; otherwise null. Mention the keys you draw on. Do not recommend courses or links.`,
+- section_8: only if you list at least one prerequisite, one paragraph (40–120 words) to add at the end of blueprint section 8 "Knowledge prerequisites": what the new prerequisites are for and why the technology decisions need them; otherwise null. VISION keeps the existing section and adds this paragraph after it, so do not repeat the earlier prerequisites. Mention the keys you draw on. Do not recommend courses or links.`,
   },
 } as const;

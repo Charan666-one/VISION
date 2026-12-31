@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.24 · 2026-12-31 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.25 · 2026-12-31 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -1038,3 +1038,38 @@ The user approved correction E15 (D34 item 2). The Project Model spec moves to v
 - the user owns each proposal's decision state.
 
 Nothing in the code changes; it already follows E15. When draft branches are stored, the list can move onto the branch without changing what the user sees.
+
+
+### D36 — Finalize built and tested live *(recorded 2026-12-31)*
+
+Finalize runs after Checkpoint 4 and stops at Render, whose job (HOLO's documents) waits because Render is not built.
+
+1. **Steps.** Finalize has three steps:
+   - VERITAS writes the test strategy and sections 23 and 27; NEXUS plans the roadmap and section 26; COGNITO checks the knowledge prerequisites. These three run in parallel.
+   - GENESIS rewrites section 1.
+   - CORE runs the audit.
+
+   The Workflow Spec's step 2 ("every owner refreshes its stale narratives") is §1 only, because staleness is not built. The step is GENESIS's own task, since a CORE job may not write GENESIS's section.
+2. **Computed, not written.** Some facts are worked out in code, never by a model:
+   - the roadmap's coverage, cycles, order, target dates and deadline fit;
+   - the test coverage of the must-have requirements;
+   - section 28.
+
+   The deadline fit and the coverage are the first line of §26 and §27, so prose cannot reword them. An overrun becomes an open question.
+3. **Scope.**
+   - VERITAS adds no new risks (QUANTUM owns their scores); it adds a mitigation only to a risk scoring 15 or more that has none.
+   - The ML pack (metrics and experiment plans) is not built; G17 checks dataset licences only.
+   - COGNITO adds a prerequisite only for a chosen technology that no recorded skill covers, and then adds a paragraph to §8 without rewriting it. It says in an open question that the new learning time is not in QUANTUM's estimate.
+4. **Audit.** CORE runs every gate and records the findings to acknowledge before the stage ends, so §28 lists them and they are not recorded twice. The template checks C1–C9 belong to Render.
+5. **Live test.** Three runs on the Study Scheduler project, each started from the same Checkpoint 4 backup, about $0.005 each.
+   - **Run 1** reached Render, and its output had these faults, each fixed:
+     - COGNITO added four prerequisites that duplicate existing ones. Its coverage check now also matches distinctive words ("Realm", "Firebase") and skips architecture styles.
+     - COGNITO's §8 rewrite dropped the earlier skills. §8 is now added to, never replaced.
+     - §23 quoted a stale "120 hours" from a risk written before the estimate. The prompt now gives the current figures (385 h; 51–86 h available).
+     - §26 inverted one build-order dependency. Each package's order is now stated as "starts only after".
+     - Sections repeated their title on the first line. Code now drops it.
+   - **Run 2** stopped at G5, which is correct behaviour for the order the planner produced: the planner and G5 could not handle a component built over several packages. Correction E16 (Project Model spec 14.6) proposes the rule both now use. A regression test from this case fails on the old code.
+   - **Run 3** reached Render with every blocking gate passing and four findings to acknowledge (G3 once, G16 three times). Its §23, §26 and §8 were correct.
+6. **Web app.** A new "Roadmap & tests" area shows the milestones and their work packages with effort, the deadline fit, the test strategy with coverage, the risks with mitigations and §28. The overview shows Parts IV and V.
+
+E16 needs the user's approval: it changes the wording of gate G5 in the approved Project Model spec.

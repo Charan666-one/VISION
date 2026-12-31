@@ -1,5 +1,6 @@
 import type { StoredEntity, TaskContext, TaskOutcome } from "@vision/core";
 import {
+  availableHours,
   buildSlice,
   callStructured,
   componentLines,
@@ -32,12 +33,21 @@ import { CoverOut, FinalNarrativesOut, TestsOut } from "./schemas";
 
 const READS: readonly EntityTypeName[] = [
   "ProjectContext", "FunctionalRequirement", "NonFunctionalRequirement", "Component", "Responsibility", "Interface", "DataFlow",
-  "Risk", "Assumption", "Milestone", "Decision", "TechnologyOption", "TestStrategyItem", "SectionNarrative",
+  "Risk", "Assumption", "Milestone", "Decision", "TechnologyOption", "TestStrategyItem", "SectionNarrative", "Estimate",
 ];
 
 interface Env {
   gw: ModelGateway;
+  today: () => Date;
 }
+
+/** Drops a first line that only repeats the section's title (the reader adds the heading). */
+export function withoutTitle(text: string, title: string): string {
+  const [first, ...rest] = text.split("\n");
+  const bare = (x: string) => x.toLowerCase().replace(/^(section\s*\d+|§\s*\d+)\s*[:.—–-]?\s*/, "").replace(/[^a-z ]/g, "").trim();
+  return rest.length && bare(first!) === bare(title) ? rest.join("\n").replace(/^\s+/, "") : text;
+}
+const TITLES: Record<number, string> = { 23: "Risk analysis", 27: "Testing and evaluation strategy" };
 
 type TestT = { level: string; description: string; method: string; exit_criterion: string; verifies: string[] };
 const p = (e: StoredEntity) => e.payload as Record<string, unknown>;
@@ -132,13 +142,22 @@ export async function finalize(env: Env, ctx: TaskContext): Promise<TaskOutcome>
     }
   }
   const musts = [...s.ofType("FunctionalRequirement"), ...s.ofType("NonFunctionalRequirement")].filter((r) => p(r).priority === "must");
-  const coverage = `${musts.length - missing.length} of ${musts.length} must-have requirements are verified by at least one test${missing.length ? `; not verified: ${missing.map((r) => r.key).join(", ")} (listed in §28)` : ""}.`;
+  const coverage = `${musts.length - missing.length} of ${musts.length} must-have requirement${musts.length === 1 ? " is" : "s are"} verified by at least one test${missing.length ? `; not verified: ${missing.map((r) => r.key).join(", ")} (listed in §28)` : ""}.`;
   await ctx.progress(1, 2, `${s.ofType("TestStrategyItem").length} tests${extra ? ` (${extra} added for coverage)` : ""} · ${coverage.split(";")[0]!.replace(/\.$/, "")}${mit.length ? ` · ${mit.length} mitigation${mit.length > 1 ? "s" : ""} added` : ""}`);
 
   // Sections 23 and 27.
   const tests = s.ofType("TestStrategyItem").map((x) => `[${x.key}] ${p(x).level}: ${p(x).description} Verifies ${s.relations.filter((r) => r.from_key === x.key && r.link_type === "verifies").map((r) => r.to_key).join(", ")}. Passes when: ${p(x).exit_criterion}`);
+  // Risks were written at Validate; the effort estimate came later (Architect). Give the current figures.
+  const cxKey = s.ofType("ProjectContext")[0]?.key;
+  const est = cxKey ? s.ofType("Estimate").find((e) => p(e).subject === cxKey && p(e).quantity === "effort_hours") : undefined;
+  const er = est ? (p(est).range as { low: number; likely: number; high: number }) : null;
+  const cap = cx ? availableHours(cx, env.today()) : null;
+  const figures = [
+    er ? `Current effort estimate (QUANTUM, after the architecture): ${er.likely} h most likely (${er.low}–${er.high} h).` : null,
+    cap ? `Time available before the deadline: ${cap.low}–${cap.high} h over ${cap.weeks} weeks.` : null,
+  ].filter(Boolean).join("\n");
   const n = await call(env, ctx, "F", "veritas_final_narratives", FinalNarrativesOut,
-    `${projectContextBlock(cx)}\n\nRisks, highest score first:\n${riskLines(s).join("\n") || "none"}\n\nTests:\n${tests.join("\n")}\n\nCoverage (computed): ${coverage}\n\n${PROMPTS.finalNarratives.task}`,
+    `${projectContextBlock(cx)}${figures ? `\n\nCurrent figures:\n${figures}` : ""}\n\nRisks, highest score first:\n${riskLines(s).join("\n") || "none"}\n\nTests:\n${tests.join("\n")}\n\nCoverage (computed): ${coverage}\n\n${PROMPTS.finalNarratives.task}`,
     3000, PROMPTS.finalNarratives.version);
   const keys = new Set(s.entities.map((e) => e.key));
   const nar: Op[] = [];
@@ -146,7 +165,8 @@ export async function finalize(env: Env, ctx: TaskContext): Promise<TaskOutcome>
   for (const section of [23, 27]) {
     const x = n.data.sections.find((y) => y.section === section);
     if (!x) continue;
-    const text = section === 27 ? `Coverage: ${coverage}\n\n${normalizeKeys(x.text)}` : normalizeKeys(x.text);
+    const body = withoutTitle(normalizeKeys(x.text), TITLES[section]!);
+    const text = section === 27 ? `Coverage: ${coverage}\n\n${body}` : body;
     const payload = { section, text: text.slice(0, 6000), mentions: [...new Set(x.mentions.map(keyOf))].filter((m) => keys.has(m)).slice(0, 100), not_applicable: false, na_justification: null, depth: "basic", gaps_note: null };
     nar.push(narrativeOp(s.ofType("SectionNarrative").find((y) => p(y).section === section), payload, `new:${k++}`, section === 27 ? "Written from VERITAS's test strategy; the coverage is computed." : "Written from the scored risks and their mitigations."));
   }

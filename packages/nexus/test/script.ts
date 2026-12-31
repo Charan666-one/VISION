@@ -48,7 +48,8 @@ export const FINALIZE_SCRIPT: Record<string, (body: string) => unknown> = {
     })),
   }),
   veritas_final_narratives: (body) => ({
-    sections: [23, 27].map((section) => ({ section, text: `Section ${section} as prose.`, mentions: [...keys(body, "RSK").slice(0, 2), ...keys(body, "TST").slice(0, 2)] })),
+    // §23 repeats its title on the first line: code drops it.
+    sections: [23, 27].map((section) => ({ section, text: `${section === 23 ? "Section 23: Risk Analysis\n\n" : ""}Section ${section} as prose.`, mentions: [...keys(body, "RSK").slice(0, 2), ...keys(body, "TST").slice(0, 2)] })),
   }),
 
   cognito_refresh: (body) => {

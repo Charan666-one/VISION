@@ -11,18 +11,20 @@ const SECTION_TITLE: Record<number, string> = {
   13: "System architecture", 14: "Component decomposition", 15: "Component responsibilities", 16: "Dependency graph",
   17: "Data-flow diagrams", 18: "Technology evaluation", 19: "Database design", 20: "API and interface specifications",
   21: "Infrastructure requirements", 22: "Resource and cost estimates",
-  24: "Alternative architectural approaches", 25: "Recommended features and enhancements",
+  23: "Risk analysis", 24: "Alternative architectural approaches", 25: "Recommended features and enhancements",
+  26: "Implementation roadmap", 27: "Testing and evaluation strategy", 28: "Open questions and unresolved decisions",
 };
 const PART: { label: string; sections: number[]; pending: string }[] = [
   { label: "Part I, Understanding", sections: [1, 2, 3, 4, 5, 6], pending: "GENESIS is writing sections 1 to 6." },
   { label: "Part II, Research & Validation", sections: [7, 8, 9, 10, 11, 12], pending: "COGNITO and ORACLE write sections 7 to 9 during Research; VERITAS writes 10 to 12 during Validate." },
-  { label: "Part III, Architecture & Analysis", sections: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22], pending: "ATLAS writes sections 13 to 15 and 18 to 21, NEXUS 16 and 17, and QUANTUM 22, after Checkpoint 2." },
-  { label: "Part IV, Alternatives & Improvements", sections: [24, 25], pending: "EVOLVE writes sections 24 and 25 after Checkpoint 3." },
+  { label: "Part III, Architecture", sections: [13, 14, 15, 16, 17, 18, 19, 20, 21], pending: "ATLAS writes sections 13 to 15 and 18 to 21, and NEXUS 16 and 17, after Checkpoint 2." },
+  { label: "Part IV, Analysis & Decisions", sections: [22, 23], pending: "QUANTUM writes section 22 after Checkpoint 2; VERITAS writes 23 after Checkpoint 4." },
+  { label: "Part V, Evolution & Execution Plan", sections: [24, 25, 26, 27, 28], pending: "EVOLVE writes sections 24 and 25 after Checkpoint 3; NEXUS, VERITAS and VISION CORE write 26 to 28 after Checkpoint 4." },
 ];
 const ENGINE_NAME: Record<string, string> = { VERITAS: "VERITAS", QUANTUM: "QUANTUM", NEXUS: "NEXUS", ATLAS: "ATLAS", HOLO: "HOLO", EVOLVE: "EVOLVE" };
 
 /** Engines that run in each stage after Checkpoint 1, and whether they are built yet. */
-const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT" | "NX" | "EV")[]; text: string }> = {
+const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT" | "NX" | "EV" | "GN" | "VC" | "HL")[]; text: string }> = {
   Research: { engines: ["OR", "CG"], text: "ORACLE researches existing work while COGNITO maps the knowledge you need." },
   Validate: { engines: ["VR", "QT"], text: "VERITAS validates assumptions, feasibility and differentiation; QUANTUM estimates the effort and scores the risks." },
   CP2: { engines: ["VR", "QT"], text: "Checkpoint 2 is waiting for you: read the verdict and decide whether to proceed." },
@@ -31,7 +33,8 @@ const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT" | "NX" |
   CP3: { engines: ["AT", "QT"], text: "Checkpoint 3 is waiting for you: review the key decisions and confirm or change them." },
   Evolve: { engines: ["EV"], text: "EVOLVE proposes an alternative architecture and enhancements; VISION computes what each would change." },
   CP4: { engines: ["EV"], text: "Checkpoint 4 is waiting for you: review the proposals and their impact, then finish." },
-  Finalize: { engines: [], text: "VISION finalises the blueprint: roadmap, final checks and the documents." },
+  Finalize: { engines: ["NX", "VR", "CG", "GN", "VC"], text: "NEXUS plans the roadmap and VERITAS the tests; COGNITO checks the knowledge you need, GENESIS rewrites the overview, and VISION CORE runs every check and lists what is still open." },
+  Render: { engines: ["HL"], text: "HOLO renders the blueprint as web, PDF, DOCX and Markdown documents." },
 };
 
 /**
@@ -98,7 +101,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         {next && <p className="mt-3 max-w-[640px] text-[14px] leading-[22px] text-ink-2">{next.text}</p>}
         {notBuilt && (
           <p className="mt-2 max-w-[640px] text-[14px] leading-[22px] text-ink-3">
-            This version of VISION runs every stage up to Checkpoint 4. The project waits here for {missing.length ? missing.join(", ") : "the missing steps"}, with its jobs queued, until they are added. Nothing is simulated.
+            This version of VISION runs every stage up to the finished blueprint; rendering it as documents is not built yet. The project waits here for {missing.length ? missing.join(", ") : "the missing steps"}, with its jobs queued, until they are added. Nothing is simulated.
           </p>
         )}
         {stopped && !notBuilt && <StageProblem projectId={view.id} status={w.status} reason={w.reason} />}
@@ -106,6 +109,13 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
           <p className="mt-4">
             <a href={`/projects/${view.id}?view=feasibility`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
               {w.state === "CP2" && w.status === "waiting" ? "Open Checkpoint 2 →" : w.state === "Validate" ? "See validation progress →" : "Read the feasibility verdict →"}
+            </a>
+          </p>
+        )}
+        {w.checkpointsDone >= 4 && (
+          <p className="mt-2">
+            <a href={`/projects/${view.id}?view=plan`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
+              {w.state === "Finalize" ? "See finalizing progress →" : "Read the roadmap and tests →"}
             </a>
           </p>
         )}
@@ -132,7 +142,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
       {PART.map((part) => {
         const mine = view.narratives.filter((x) => part.sections.includes(x.section));
         if (part.sections[0] === 7 && mine.length === 0 && w.checkpointsDone === 0) return null;
-        if (part.sections[0] === 13 && mine.length === 0 && w.checkpointsDone < 2) return null;
+        if ((part.sections[0] === 13 || part.sections[0] === 22) && mine.length === 0 && w.checkpointsDone < 2) return null;
         return (
           <section key={part.label} aria-label={`Blueprint ${part.label}`} className="pt-8">
             <h2 className="label text-ink-3">Blueprint · {part.label}</h2>
@@ -150,7 +160,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
                   </article>
                 ))}
                 <p className="mt-4 text-[13px] text-ink-3">
-                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : part.sections[0] === 7 ? "Proposed by COGNITO, ORACLE and VERITAS. The evidence behind section 9 is under Research." : "Proposed by ATLAS, NEXUS and QUANTUM. The parts, decisions and scores are under Architecture."} Tables for these sections come with the blueprint reader.
+                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : part.sections[0] === 7 ? "Proposed by COGNITO, ORACLE and VERITAS. The evidence behind section 9 is under Research." : part.sections[0] === 13 ? "Proposed by ATLAS and NEXUS. The parts, decisions and scores are under Architecture." : part.sections[0] === 22 ? "Proposed by QUANTUM and VERITAS. The risk table is under Roadmap & tests." : "Proposed by EVOLVE, NEXUS and VERITAS; section 28 is assembled by VISION CORE. The roadmap and tests are under Roadmap & tests."} Tables for these sections come with the blueprint reader.
                 </p>
               </div>
             )}

@@ -117,6 +117,7 @@ const GATES: Record<string, GateDef> = {
    * Roadmap order: if component A hard-depends on B, no work package covering B comes after one
    * covering A (by milestone sequence, then by `precedes` inside a milestone). A missing roadmap fails too.
    */
+  // E16 (proposed, Project Model spec 14.6): a component may be built over several work packages.
   G5: {
     severity: "blocking",
     check: (m) => {
@@ -139,15 +140,16 @@ const GATES: Record<string, GateDef> = {
       };
       const covering = (cmp: string) => wps.filter((w) => (w.payload.covers as string[]).includes(cmp));
       const out: Omit<GateViolation, "gate" | "severity">[] = [];
+      // A component can be built over several work packages (built first, extended later). What it
+      // needs must be started no later: by the same package, or by one that does not come after it.
       for (const d of m.ofType("Dependency")) {
         if (d.payload.strength !== "hard") continue;
+        const needed = covering(String(d.payload.to));
+        if (!needed.length) continue;
         for (const a of covering(String(d.payload.from))) {
-          for (const b of covering(String(d.payload.to))) {
-            if (a.key === b.key) continue;
-            if (pos(b) > pos(a) || (pos(b) === pos(a) && before(a.key, b.key))) {
-              out.push({ message: `${b.key} builds ${d.payload.to}, which ${d.payload.from} needs, but comes after ${a.key}.`, about: [a.key, b.key, d.key] });
-            }
-          }
+          const after = (b: StoredEntity) => pos(b) > pos(a) || (pos(b) === pos(a) && before(a.key, b.key));
+          if (needed.some((b) => b.key === a.key || !after(b))) continue;
+          out.push({ message: `${d.payload.to}, which ${d.payload.from} needs, is first built in ${needed.map((b) => b.key).join(", ")}, after ${a.key}.`, about: [a.key, ...needed.map((b) => b.key), d.key] });
         }
       }
       return out;
