@@ -4,6 +4,7 @@ import * as M1 from "./payloads/milestone1";
 import * as R from "./payloads/research";
 import * as V from "./payloads/validate";
 import * as A from "./payloads/architecture";
+import * as EV from "./payloads/evolve";
 
 /**
  * The entity type registry: every type of Project Model Spec v1.2 (Sections 5–6), with its key
@@ -284,9 +285,37 @@ const DEFS: Record<EntityTypeName, Def> = {
     payload: V.Estimate,
     refFields: [{ field: "subject", targets: ["Component", "WorkPackage", "InfrastructureElement", "Milestone", "ProjectContext"], many: false }],
   },
-  ArchitectureVariant: { prefix: "VAR", pack: "software", ownership: single("EVOLVE"), payload: null },
-  Enhancement: { prefix: "ENH", pack: "software", ownership: single("EVOLVE"), payload: null },
-  ImpactReport: { prefix: "IMR", pack: "software", ownership: single("CORE", { fields: { summary: owned("EVOLVE") } }), payload: null },
+  // E15: the user owns decision_state (adopt, reject, defer at Checkpoint 4).
+  ArchitectureVariant: {
+    prefix: "VAR",
+    pack: "software",
+    ownership: single("EVOLVE", { fields: { decision_state: owned("user", "proposed") } }),
+    payload: EV.ArchitectureVariant,
+    refFields: [
+      { field: "changes.decision", targets: ["Decision"], many: true },
+      { field: "changes.option", targets: ["TechnologyOption"], many: true },
+      { field: "changes.component", targets: ["Component"], many: true },
+    ],
+  },
+  Enhancement: {
+    prefix: "ENH",
+    pack: "software",
+    ownership: single("EVOLVE", { fields: { decision_state: owned("user", "proposed") } }),
+    payload: EV.Enhancement,
+    refFields: [{ field: "touches", targets: ["Component", "FunctionalRequirement", "NonFunctionalRequirement", "DataEntity", "DataStore", "InfrastructureElement", "Interface"], many: true }],
+  },
+  ImpactReport: {
+    prefix: "IMR",
+    pack: "software",
+    ownership: single("CORE", { fields: { summary: owned("EVOLVE") } }),
+    payload: EV.ImpactReport,
+    refFields: [
+      { field: "subject", targets: ["ArchitectureVariant", "Enhancement"], many: false },
+      { field: "affected", targets: ["Component", "FunctionalRequirement", "NonFunctionalRequirement", "DataEntity", "DataStore", "InfrastructureElement", "Interface", "Decision", "Dependency", "DataFlow", "Risk"], many: true },
+      { field: "risk_changes.risk", targets: ["Risk"], many: true },
+      { field: "score_changes.decision", targets: ["Decision"], many: true },
+    ],
+  },
   Milestone: { prefix: "MLS", pack: "software", ownership: single("NEXUS"), payload: null },
   WorkPackage: { prefix: "WP", pack: "software", ownership: single("NEXUS"), payload: null },
 

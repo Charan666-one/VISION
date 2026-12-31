@@ -8,17 +8,18 @@ import { quantumHandlers } from "@vision/quantum";
 import { veritasHandlers } from "@vision/veritas";
 import { atlasHandlers } from "@vision/atlas";
 import { nexusHandlers } from "@vision/nexus";
+import { evolveHandlers } from "@vision/evolve";
 import type { Fetcher } from "@vision/research";
 
 /** The engines this worker runs. Engines not built yet have no handler, so their jobs wait (D28). */
 export function engineHandlers(db: Db, opts: { budgetUsd?: number; transport?: Transport; fetcher?: Fetcher; perCategory?: number } = {}): HandlerRegistry {
   const gw = new ModelGateway({ tiers: DEFAULT_TIERS, meter: dbMeter(db), budgetUsd: opts.budgetUsd ?? 1, transport: opts.transport });
   const fetcher: Fetcher = opts.fetcher ?? ((url, init) => fetch(url, init));
-  return { ...genesisHandlers(gw), ...cognitoHandlers(gw), ...oracleHandlers(gw, { fetcher, perCategory: opts.perCategory }), ...veritasHandlers(gw), ...quantumHandlers(gw), ...atlasHandlers(gw), ...nexusHandlers(gw) };
+  return { ...genesisHandlers(gw), ...cognitoHandlers(gw), ...oracleHandlers(gw, { fetcher, perCategory: opts.perCategory }), ...veritasHandlers(gw), ...quantumHandlers(gw), ...atlasHandlers(gw), ...nexusHandlers(gw), ...evolveHandlers(gw) };
 }
 
 /** The engines with handlers in this version; the web app says so for stages whose engines are missing. */
-export const BUILT_ENGINES = ["GENESIS", "COGNITO", "ORACLE", "VERITAS", "QUANTUM", "ATLAS", "NEXUS"] as const;
+export const BUILT_ENGINES = ["GENESIS", "COGNITO", "ORACLE", "VERITAS", "QUANTUM", "ATLAS", "NEXUS", "EVOLVE"] as const;
 
 /**
  * The engine worker loop (Architecture 3): runs queued jobs until the queue is empty, then

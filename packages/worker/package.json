@@ -16,6 +16,7 @@
     "@vision/veritas": "0.1.0",
     "@vision/quantum": "0.1.0",
     "@vision/atlas": "0.1.0",
-    "@vision/nexus": "0.1.0"
+    "@vision/nexus": "0.1.0",
+    "@vision/evolve": "0.1.0"
   }
 }
