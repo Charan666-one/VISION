@@ -26,17 +26,17 @@ Give it a short name (for example "Web-first with a hosted database"), a descrip
 Use only the keys listed. Leave unused fields null. If no decision has a second option, set found to false and say why in no_variant_reason.`,
   },
   enhancements: {
-    version: "evolve.enhancements@1",
+    version: "evolve.enhancements@2",
     task: `Task: suggest 3 to 6 enhancements: features or qualities that would make the project more valuable, robust or instructive, and that the current requirements do not already cover.
-For each: title; description (40–120 words: what it adds and why it matters to these users); category (feature, scalability, ux, reliability, security, learning); scope: must_for_deadline only if it is small and the project cannot succeed without it, stretch if it fits only if time allows, future_work if it belongs after the deadline (when the capacity line says the effort already exceeds the time available, nothing is must_for_deadline); touches: the keys of the existing parts it changes (CMP-…, FR-…, NFR-…, DEN-…, DST-…, INF-…, IFC-…); and your effort estimate in hours (effort_low ≤ effort_likely ≤ effort_high).
+For each: title; description (40–120 words: what it adds and why it matters to these users); category (feature, scalability, ux, reliability, security, learning); scope: must_for_deadline only if it is small and the project cannot succeed without it, stretch if it fits only if time allows, future_work if it belongs after the deadline (when the capacity line says the effort already exceeds the time available, nothing is must_for_deadline); touches: the keys of the existing parts it changes (CMP-…, FR-…, NFR-…, DEN-…, DST-…, INF-…, IFC-…); and your effort estimate in hours (effort_low ≤ effort_likely ≤ effort_high), sized against the current estimates of the parts listed: an enhancement that changes part of a component usually costs a fraction of that component.
 Do not repeat an existing requirement. Use only the keys listed.`,
   },
   summaries: {
-    version: "evolve.summaries@1",
-    task: `Task: for each proposal listed above, write a summary of its impact report (50–120 words) for the user's skill level: what it changes, the effort change and score changes exactly as computed (say "EVOLVE's estimate" for effort that comes from an estimate), which risks to re-check, and what could not be computed. Do not recommend adopting or rejecting it.
+    version: "evolve.summaries@3",
+    task: `Task: for each proposal listed above, write a summary of its impact report (50–120 words) for the user's skill level: what it changes, the effort change and the score changes exactly as listed under its impact (say "EVOLVE's estimate" for effort that comes from an estimate), which risks to re-check, and what could not be computed. A figure that is listed is available: never call it unavailable, and never turn "not computed" into "no change". Do not recommend adopting or rejecting it.
 Then write two blueprint sections as prose, using only what is listed:
-- section 24 "Alternative architectural approaches" (120–250 words): the current design and the alternative, the decisions they differ on, and their tradeoffs; if there is no alternative, say why;
-- section 25 "Recommended features and enhancements" (120–250 words): the enhancements by scope (for the deadline, stretch, future work), each with its estimated effort.
+- section 24 "Alternative architectural approaches" (120–250 words): the current design (each decision's current choice exactly as listed) and the alternative, the decisions they differ on, and their tradeoffs; if there is no alternative, say why;
+- section 25 "Recommended features and enhancements" (120–250 words): the enhancements in exactly the scope groups listed (for the deadline, stretch, future work; say "none" for an empty group), each with its estimated effort.
 Do not name PROJECT VISION, its engines or its checkpoints in the sections. Mention the keys you draw on.`,
   },
 } as const;

@@ -96,7 +96,10 @@ describe("Evolve: EVOLVE and CORE's impact reports", () => {
     expect((vi.risk_changes as { risk: string }[]).map((c) => c.risk).sort()).toEqual(expected);
     expect(vi.affected).toEqual(expect.arrayContaining(expected));
     const ei = imr.find((r) => r.payload.subject === enh[1]!.key)!.payload;
-    expect(ei.effort_delta).toEqual({ low: 30, likely: 40, high: 70, unit: "hours" });
+    expect(ei.effort_delta).toEqual({ low: 60, likely: 90, high: 150, unit: "hours" });
+    // 90 h likely is more than the Planning service it touches was estimated at: flagged for the user.
+    expect(String(ei.basis_note)).toContain("treat it with caution");
+    expect(String(imr.find((r) => r.payload.subject === enh[0]!.key)!.payload.basis_note)).not.toContain("caution");
 
     // Summaries written by EVOLVE into CORE's reports; sections 24 and 25.
     expect(imr.every((r) => String(r.payload.summary).startsWith("What "))).toBe(true);

@@ -24,7 +24,7 @@ import {
   type Slice,
 } from "@vision/engine-kit";
 import type { ModelGateway } from "@vision/gateway";
-import type { EntityTypeName } from "@vision/model";
+import { REGISTRY, type EntityTypeName } from "@vision/model";
 import { recommend } from "@vision/quantum";
 import { EVOLVE_VERSION, PROMPTS, SYSTEM } from "./prompts";
 import { EnhancementsOut, SummariesOut, VariantOut } from "./schemas";
@@ -166,7 +166,13 @@ async function alternativeArchitecture(env: Env, ctx: TaskContext): Promise<Task
 
 async function enhancements(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
   const s = await buildSlice(ctx.db, ctx.job.project_id, READS);
-  const r = await call(env, ctx, "R", "evolve_enhancements", EnhancementsOut, `${designBlock(s, env.today())}\n\n${PROMPTS.enhancements.task}`, 2800, PROMPTS.enhancements.version);
+  // For scale: what QUANTUM estimated each part at, so enhancement estimates are sized against the same yardstick.
+  const scale = s.ofType("Component").map((c) => {
+    const e = effortOf(s, c.key);
+    return e ? `[${c.key}] ${p(c).name}: ${e.low}–${e.high} h` : null;
+  }).filter(Boolean);
+  const r = await call(env, ctx, "R", "evolve_enhancements", EnhancementsOut,
+    `${designBlock(s, env.today())}\n\nCurrent effort estimates of the parts (QUANTUM):\n${scale.join("\n") || "none"}\n\n${PROMPTS.enhancements.task}`, 2800, PROMPTS.enhancements.version);
   const isPart = known(s, ["Component", "FunctionalRequirement", "NonFunctionalRequirement", "DataEntity", "DataStore", "InfrastructureElement", "Interface"]);
   const { over } = capacityLine(s, env.today());
   let demoted = 0;
@@ -208,7 +214,10 @@ const effortOf = (s: Slice, key: string) => {
   const e = s.ofType("Estimate").find((x) => p(x).subject === key && p(x).quantity === "effort_hours");
   return e ? (p(e).range as Range) : null;
 };
-const name = (s: Slice, k: string) => String(p(s.byKey.get(k)!).name ?? p(s.byKey.get(k)!).title ?? k);
+const name = (s: Slice, k: string) => { const x = s.byKey.get(k); return x ? String(p(x).name ?? p(x).title ?? p(x).statement ?? p(x).question ?? k).slice(0, 120) : k; };
+
+/** What an impact report may name as affected (the registry's targets for ImpactReport.affected). */
+const AFFECTABLE: ReadonlySet<string> = new Set(REGISTRY.ImpactReport.refFields.find((f) => f.field === "affected")!.targets as readonly string[]);
 
 /** The parts next to a component: what depends on it, its interfaces and the flows through it. */
 function neighbours(s: Slice, cmp: string): string[] {
@@ -216,7 +225,8 @@ function neighbours(s: Slice, cmp: string): string[] {
   for (const d of s.ofType("Dependency")) if (p(d).to === cmp || p(d).from === cmp) out.push(d.key, String(p(d).from === cmp ? p(d).to : p(d).from));
   for (const i of s.ofType("Interface")) if (p(i).provider === cmp || ((p(i).consumers as string[]) ?? []).includes(cmp)) out.push(i.key);
   for (const f of s.ofType("DataFlow")) if (p(f).from === cmp || p(f).to === cmp) out.push(f.key);
-  return out.filter((k) => s.byKey.has(k));
+  // Older projects can hold dependencies on technology options; those are not parts a proposal affects.
+  return out.filter((k) => AFFECTABLE.has(s.byKey.get(k)?.type ?? ""));
 }
 
 /**
@@ -267,8 +277,15 @@ export function computeImpact(s: Slice, subject: StoredEntity): Impact {
       affected.add(t);
       if (t.startsWith("CMP-")) for (const d of s.ofType("Dependency")) if (p(d).to === t && s.byKey.has(String(p(d).from))) affected.add(String(p(d).from));
     }
-    add(x.effort_hours as Range);
-    notes.push(`Effort is EVOLVE's estimate for the enhancement (${(x.effort_hours as Range).low}–${(x.effort_hours as Range).high} h).`);
+    const own = x.effort_hours as Range;
+    add(own);
+    notes.push(`Effort is EVOLVE's estimate for the enhancement (${own.low}–${own.high} h).`);
+    // A sanity check the user sees: an enhancement to existing parts rarely costs more than building them did.
+    const touched = ((x.touches as string[]) ?? []).filter((t) => s.byKey.get(t)?.type === "Component").map((t) => effortOf(s, t)).filter((r): r is Range => !!r);
+    const base = touched.reduce((a, r) => a + r.likely, 0);
+    if (touched.length && own.likely > base) {
+      notes.push(`That is more than the current estimates of all the components it touches together (likely ${Math.round(base)} h): treat it with caution.`);
+    }
   }
   notes.push("Monthly cost changes are not computed in this version.");
 
@@ -295,7 +312,7 @@ export function computeImpact(s: Slice, subject: StoredEntity): Impact {
   for (const { risk } of riskList) affected.add(risk);
   const round = (r: Range | null) => (r ? { low: Math.round(r.low), likely: Math.round(r.likely), high: Math.round(r.high), unit: "hours" } : null);
   return {
-    affected: [...affected].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 40),
+    affected: [...affected].filter((k) => AFFECTABLE.has(s.byKey.get(k)?.type ?? "")).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 40),
     effort_delta: round(effort),
     cost_delta: null,
     risk_changes: riskList,
@@ -340,12 +357,29 @@ async function summaries(env: Env, ctx: TaskContext): Promise<TaskOutcome> {
     const head = subj.type === "ArchitectureVariant"
       ? `[${subj.key}] Alternative architecture "${sp.name}": ${sp.description} Changes: ${(sp.changes as Record<string, unknown>[]).map((c) => c.kind === "choose" ? `${c.decision} → ${c.option}` : c.kind === "add" ? `add "${c.name}"` : `${c.kind} ${c.component}`).join("; ")}. Tradeoffs: ${(sp.tradeoffs as string[]).join(" | ")}`
       : `[${subj.key}] Enhancement "${sp.title}" (${sp.category}, ${String(sp.scope).replace(/_/g, " ")}): ${sp.description}`;
-    const scores = (x.score_changes as Impact["score_changes"]).map((c) => `${c.decision}: ${c.from ?? "none"} ${c.from_total ?? "?"} → ${c.to} ${c.to_total ?? "?"}`);
-    return `${head}\nImpact [${r.key}]: effort change ${fmtRange(x.effort_delta as Range | null, true)}; affects ${(x.affected as string[]).join(", ") || "nothing listed"}; ${scores.length ? `weighted totals ${scores.join("; ")}; ` : ""}risks to re-check: ${(x.risk_changes as { risk: string | null }[]).map((c) => c.risk).join(", ") || "none"}. Basis: ${x.basis_note}`;
+    const scores = (x.score_changes as Impact["score_changes"]).map((c) => `${c.decision}: ${c.from ? name(s, c.from) : "no choice"} ${c.from_total ?? "?"} → ${name(s, c.to)} ${c.to_total ?? "?"}`);
+    return [
+      head,
+      `Impact [${r.key}], computed by VISION:`,
+      `- Effort change: ${x.effort_delta ? fmtRange(x.effort_delta as Range, true) : "not computed (see basis)"}`,
+      `- Score changes (weighted totals): ${scores.join("; ") || "none, no decision changes"}`,
+      `- Risks to re-check: ${(x.risk_changes as { risk: string | null }[]).map((c) => (c.risk ? `${c.risk} ${name(s, c.risk)}` : "")).filter(Boolean).join("; ") || "none"}`,
+      `- Affects: ${(x.affected as string[]).join(", ") || "nothing listed"}`,
+      `- Basis: ${x.basis_note}`,
+    ].join("\n");
   }).filter(Boolean);
   const noVariant = !s.ofType("ArchitectureVariant").length;
+  // Facts the sections must state exactly, computed here rather than left to the model (live run, D34).
+  const current = s.ofType("Decision").map((d) => {
+    const k = (p(d).chosen ?? p(d).recommended ?? null) as string | null;
+    return `[${d.key}] ${p(d).question} Current choice: ${k ? `${name(s, k)} (${k})${p(d).chosen ? "" : ", recommended, not yet chosen"}` : "none"}.`;
+  });
+  const groups = (["must_for_deadline", "stretch", "future_work"] as const).map((g) => {
+    const es = s.ofType("Enhancement").filter((e) => p(e).scope === g).map((e) => `${e.key} ${p(e).title}`);
+    return `${g === "must_for_deadline" ? "For the deadline" : g === "stretch" ? "Stretch" : "Future work"}: ${es.join("; ") || "none"}`;
+  });
   const r = await call(env, ctx, "F", "evolve_summaries", SummariesOut,
-    `${projectContextBlock(ctxView)}\n\n${capacityLine(s, env.today()).line}\n\nCurrent decisions:\n${decisionLines(s).join("\n") || "none"}\n\nProposals and their impact (computed by VISION):\n${lines.join("\n\n") || "none"}${noVariant ? "\n\nNo alternative architecture was proposed." : ""}\n\n${PROMPTS.summaries.task}`,
+    `${projectContextBlock(ctxView)}\n\n${capacityLine(s, env.today()).line}\n\nCurrent decisions (state them exactly as listed):\n${current.join("\n") || "none"}\n\nEnhancements by scope (use these groups exactly):\n${groups.join("\n")}\n\nProposals and their impact (computed by VISION):\n${lines.join("\n\n") || "none"}${noVariant ? "\n\nNo alternative architecture was proposed." : ""}\n\n${PROMPTS.summaries.task}`,
     3200, PROMPTS.summaries.version);
   const ops: Op[] = [];
   for (const sm of r.data.summaries) {

@@ -42,7 +42,7 @@ export const EVOLVE_SCRIPT: Record<string, (body: string) => unknown> = {
     return {
       enhancements: [
         { title: "Exam countdown", description: "Shows the days left per exam on the plan screen.", category: "ux", scope: "must", touches: [cmp[0]!, "CMP-999"], effort_low: 4, effort_likely: 6, effort_high: 10 },
-        { title: "Shared study groups", description: "Lets friends see each other's progress.", category: "feature", scope: "later", touches: [cmp[1]!, fr[0]!], effort_low: 30, effort_likely: 40, effort_high: 70 },
+        { title: "Shared study groups", description: "Lets friends see each other's progress.", category: "feature", scope: "later", touches: [cmp[1]!, fr[0]!], effort_low: 60, effort_likely: 90, effort_high: 150 },
         { title: "exam countdown", description: "Duplicate title: dropped.", category: "ux", scope: "stretch", touches: [], effort_low: 1, effort_likely: 1, effort_high: 1 },
       ],
     };
