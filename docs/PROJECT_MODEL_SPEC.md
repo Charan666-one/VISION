@@ -1,6 +1,6 @@
 # PROJECT VISION — Project Model Specification
 
-> **Status:** ✅ Approved · v1.3 · 2026-12-31. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22); v1.2 adds correction E13 from [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) (D25); v1.3 adds correction E15 for EVOLVE's proposals (D34, approved by D35).
+> **Status:** ✅ Approved · v1.4 · 2027-01-01. v1.0 was approved by D19; v1.1 applies ownership corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section 2 (D22); v1.2 adds correction E13 from [`WORKFLOW_SPEC.md`](./WORKFLOW_SPEC.md) (D25); v1.3 adds correction E15 for EVOLVE's proposals (D34, approved by D35); v1.4 adds correction E16 to gate G5 (D36, approved by D37).
 > **Change control:** any change to entities, fields, link types or gates needs a new decision record in the Phase 0 Plan.
 > **Phase 0 deliverable:** P0-2. Exit criterion: *every one of the 28 blueprint sections traces to entities* (Section 10).
 > **Builds on:** D1–D16 in [`PHASE_0_PLAN.md`](./PHASE_0_PLAN.md) and the approved [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Sections 4 and 6).
@@ -425,7 +425,7 @@ CORE runs these at proposal time (pipeline step 5) and in the full audit at Fina
 | G2 | Every non-external Component has at least 1 Responsibility and `implements` at least 1 FR or NFR | Blocking | §14–§15 |
 | G3 | Every Component provides or consumes at least 1 Interface, unless the system has a single component | Acknowledgeable | §20 |
 | G4 | Every Dependency and DataFlow endpoint exists; cycles among `hard` + `runtime` Dependencies raise an OpenQuestion | Blocking (endpoints) / Acknowledgeable (cycles) | §16–§17 |
-| G5 | Roadmap order respects dependencies: if Component A has a hard Dependency on B, every WorkPackage covering A has B covered by itself or by a WorkPackage not ordered after it (E16, proposed: see 14.6) | Blocking | §26 |
+| G5 | Roadmap order respects dependencies: if Component A has a hard Dependency on B, every WorkPackage covering A has B covered by itself or by a WorkPackage not ordered after it (E16: see 14.6) | Blocking | §26 |
 | G6 | A Decision with `status = decided` has `chosen`, at least 1 Criterion, and `rationale` | Blocking | §18, §24 |
 | G7 | The Criterion weights of one Decision add up to 1 (±0.01) | Blocking | §18 |
 | G8 | Every Estimate has low ≤ likely ≤ high and at least 1 assumption reference | Blocking | §22 |
@@ -593,8 +593,8 @@ Corrections E1–E12 from [`ENGINE_CONTRACTS.md`](./ENGINE_CONTRACTS.md) Section
 
 When draft branches exist, `changes` can be replaced by entities on the branch without changing what the user sees.
 
-### 14.6 Proposed correction E16 (D36, awaiting approval)
+### 14.6 Changes in v1.4 (D36, D37)
 
-**E16**, proposed by D36 and not yet approved. G5 as written ("no WorkPackage covering B is ordered after a WorkPackage covering A") assumes each component is built in one work package. A component can be built first and extended later (the first live Finalize run built the local data store in one package and extended it for cloud sync in another). With such packages the rule can be impossible to satisfy: one package that extends both ends of a dependency chain has to come both before and after a third.
+**E16**, approved by D37. G5 as first written ("no WorkPackage covering B is ordered after a WorkPackage covering A") assumes each component is built in one work package. A component can be built first and extended later (the first live Finalize run built the local data store in one package and extended it for cloud sync in another). With such packages the rule can be impossible to satisfy: one package that extends both ends of a dependency chain has to come both before and after a third.
 
-The proposed rule: **if Component A has a hard Dependency on B, every WorkPackage covering A has B covered by itself or by a WorkPackage not ordered after it.** In words: what a component needs has been started no later than any work on the component. When each component is in one package this is the same as the old rule. NEXUS's planner and the gate both use the proposed rule; G5's row in Section 9 is marked accordingly.
+The rule now: **if Component A has a hard Dependency on B, every WorkPackage covering A has B covered by itself or by a WorkPackage not ordered after it.** In words: what a component needs has been started no later than any work on the component. When each component is in one package this is the same as the old rule. NEXUS's planner and the gate both use it; G5's row in Section 9 is marked (E16).

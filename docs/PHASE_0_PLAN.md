@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.25 · 2026-12-31 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.26 · 2027-01-01 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -1072,4 +1072,10 @@ Finalize runs after Checkpoint 4 and stops at Render, whose job (HOLO's document
    - **Run 3** reached Render with every blocking gate passing and four findings to acknowledge (G3 once, G16 three times). Its §23, §26 and §8 were correct.
 6. **Web app.** A new "Roadmap & tests" area shows the milestones and their work packages with effort, the deadline fit, the test strategy with coverage, the risks with mitigations and §28. The overview shows Parts IV and V.
 
-E16 needs the user's approval: it changes the wording of gate G5 in the approved Project Model spec.
+E16 changes the wording of gate G5 in the approved Project Model spec, so it needed the user's approval (given in D37).
+
+### D37 — Correction E16 approved *(decided 2027-01-01)*
+
+The user approved correction E16 (D36 item 5). The Project Model spec moves to v1.4. Gate G5 now reads: if Component A has a hard Dependency on B, every WorkPackage covering A has B covered by itself or by a WorkPackage not ordered after it. A component can be built first and extended later. What it needs must be started no later than any work on it.
+
+Nothing in the code changes; NEXUS's planner and the gate already follow E16.

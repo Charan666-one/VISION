@@ -117,7 +117,7 @@ const GATES: Record<string, GateDef> = {
    * Roadmap order: if component A hard-depends on B, no work package covering B comes after one
    * covering A (by milestone sequence, then by `precedes` inside a milestone). A missing roadmap fails too.
    */
-  // E16 (proposed, Project Model spec 14.6): a component may be built over several work packages.
+  // E16 (Project Model spec 14.6): a component may be built over several work packages.
   G5: {
     severity: "blocking",
     check: (m) => {
