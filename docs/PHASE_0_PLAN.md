@@ -1,6 +1,6 @@
 # PROJECT VISION — Phase 0 Plan (Plan Before We Build)
 
-> **Status:** Draft for review · v0.26 · 2027-01-01 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
+> **Status:** Draft for review · v0.27 · 2027-01-01 (Q1–Q10 decided; architecture, visual direction, Project Model, engine contracts, blueprint template and workflow approved)
 > **Scope:** Planning only. **No code is written in Phase 0.**
 > **Companion document:** [`PRODUCT_DEFINITION.md`](./PRODUCT_DEFINITION.md), which defines *what* VISION is. This document defines *how we will design it* before implementation starts.
 
@@ -1079,3 +1079,16 @@ E16 changes the wording of gate G5 in the approved Project Model spec, so it nee
 The user approved correction E16 (D36 item 5). The Project Model spec moves to v1.4. Gate G5 now reads: if Component A has a hard Dependency on B, every WorkPackage covering A has B covered by itself or by a WorkPackage not ordered after it. A component can be built first and extended later. What it needs must be started no later than any work on it.
 
 Nothing in the code changes; NEXUS's planner and the gate already follow E16.
+
+### D38 — How HOLO renders and exports the blueprint *(recorded 2027-01-01)*
+
+Implementation choices for the Render stage (the blueprint template's open item B3). None of them changes an approved spec.
+
+1. **One document model, many outputs.** HOLO.render assembles a document model (Parts I–V, sections 1–28, front matter, references, Appendices A–E) from one Project Model version. It runs template checks C1–C9 and stores the result in a new `renders` table; the project then reaches Ready. Rendering never writes to the Project Model. The web Blueprint view and every file are made from the same render, so they show the same headings and counts.
+2. **Files on request.** PDF, DOCX and Markdown are made only when the user asks, by the worker between engine jobs, and stored in an `exports` table (bytes in Postgres while VISION runs locally for one user; object storage once it is hosted). A failed file can be made again; a second request for a file that exists or is being made returns the same one.
+3. **Tools.** Chromium, driven by Playwright on the worker, draws each Mermaid diagram (SVG for PDF, PNG for DOCX and Markdown) and prints the PDF: A4, a running header, "Page X of Y", tagged, with an outline. The `docx` library writes Word with Heading 1–3 styles, a contents field, numbered captions and image alt text. A small ZIP writer packs the Markdown with its images. The web app does not load Chromium; only the worker does.
+4. **Diagrams that print readably.** HOLO picks the direction (left-right or top-down) and page orientation that print each diagram largest. A diagram too wide for a portrait page gets its own landscape page, and no diagram runs past one page. Each diagram is still followed by its table.
+5. **What is rendered.** Only the full blueprint. The feasibility report and the executive summary variants are not built yet, which check C9 notes. Sharing a read-only link stays disabled until VISION is hosted with accounts (D20).
+6. **Provenance in every file.** Every file carries the provenance marks and Appendix E, and neither can be turned off (D23).
+
+Live check: the Study Scheduler project rendered with all nine template checks passing (20 gates passed, 2 acknowledged). The three files were made in about 6 seconds: a 64-page PDF, a DOCX that opens at 60 pages, and a Markdown ZIP with 7 diagrams. The first PDF printed the architecture diagram too small and let a tall flowchart run past its page; item 4 fixed both.

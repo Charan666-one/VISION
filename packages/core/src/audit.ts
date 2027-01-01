@@ -11,7 +11,7 @@ import type { HandlerRegistry, TaskContext, TaskOutcome } from "./workflow/queue
  *    §28 lists them; blocking ones are reported and stop the stage at its exit gates;
  * 2. writes §28 from the open questions, the undecided decisions, the gate findings and the
  *    shallow sections (Blueprint Template §28). CORE writes no other prose (E10).
- * The renderer's template checks C1–C9 belong to Render, which is not built yet.
+ * The renderer's template checks C1–C9 belong to Render (HOLO, packages/holo).
  */
 
 export const AUDIT_VERSION = "core.audit@1";

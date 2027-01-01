@@ -444,5 +444,5 @@ The template was walked through section by section for two deliberately differen
 |---|---|---|
 | ~~B1~~ | ~~Can the user remove the AI-use statement or the provenance marks?~~ | ✅ D23: no. Both are part of every export |
 | B2 | `InfrastructureElement.kind` has no "end-user device" value. LeafCheck uses `compute` with a description for now | Model Spec enum review after the first benchmark run (M1) |
-| B3 | Renderer technology for each format | P0-9 |
+| ~~B3~~ | ~~Renderer technology for each format~~ | ✅ D38: Chromium (Playwright) for diagrams and PDF, the docx library for Word, Markdown zipped with images |
 | B4 | Whether the executive summary needs its own short narrative (it currently reuses §1's) | Evaluation (P0-8) |
