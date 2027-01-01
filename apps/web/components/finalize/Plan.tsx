@@ -42,7 +42,7 @@ export function Plan({ view }: { view: ProjectView }) {
         <EngineTag code="NX" />
         <EngineTag code="VR" />
         <EngineTag code="VC" />
-        {running ? <StatusLabel tone="cyan">Finalizing</StatusLabel> : w.state === "Render" ? <StatusLabel tone="muted">Finalized · documents not built yet</StatusLabel> : null}
+        {running ? <StatusLabel tone="cyan">Finalizing</StatusLabel> : w.state === "Render" ? <StatusLabel tone="cyan">Finalized · rendering the blueprint</StatusLabel> : w.state === "Ready" ? <StatusLabel tone="success">Finalized · blueprint ready</StatusLabel> : null}
       </div>
       <h1 className="mt-4 font-display text-[32px] font-medium leading-[38px] tracking-[-0.01em]">Roadmap &amp; tests</h1>
       <p className="mt-3 max-w-[680px] text-[15px] leading-6 text-ink-2">
@@ -182,9 +182,16 @@ export function Plan({ view }: { view: ProjectView }) {
         )}
       </Section>
 
-      {w.state === "Render" && (
+      {(w.state === "Render" || w.state === "Ready") && (
         <p className="mt-12 max-w-[760px] border-t border-line pt-6 text-[14px] leading-[22px] text-ink-3">
-          All 28 sections are written and every blocking check passes. The next step, HOLO rendering the blueprint as web, PDF, DOCX and Markdown documents, is not built yet; its job is queued.
+          All 28 sections are written and every blocking check passes.{" "}
+          {w.state === "Ready" ? (
+            <a href={`/projects/${view.id}?view=blueprint`} className="text-cyan underline-offset-4 hover:underline">
+              Read the finished blueprint →
+            </a>
+          ) : (
+            "HOLO is assembling the blueprint from them."
+          )}
         </p>
       )}
     </div>

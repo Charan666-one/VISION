@@ -34,7 +34,8 @@ const NEXT: Record<string, { engines: ("OR" | "CG" | "VR" | "QT" | "AT" | "NX" |
   Evolve: { engines: ["EV"], text: "EVOLVE proposes an alternative architecture and enhancements; VISION computes what each would change." },
   CP4: { engines: ["EV"], text: "Checkpoint 4 is waiting for you: review the proposals and their impact, then finish." },
   Finalize: { engines: ["NX", "VR", "CG", "GN", "VC"], text: "NEXUS plans the roadmap and VERITAS the tests; COGNITO checks the knowledge you need, GENESIS rewrites the overview, and VISION CORE runs every check and lists what is still open." },
-  Render: { engines: ["HL"], text: "HOLO renders the blueprint as web, PDF, DOCX and Markdown documents." },
+  Render: { engines: ["HL"], text: "HOLO assembles the blueprint from the Project Model and runs the template checks." },
+  Ready: { engines: ["HL"], text: "The blueprint is ready: read it, or download it as PDF, DOCX or Markdown." },
 };
 
 /**
@@ -101,7 +102,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
         {next && <p className="mt-3 max-w-[640px] text-[14px] leading-[22px] text-ink-2">{next.text}</p>}
         {notBuilt && (
           <p className="mt-2 max-w-[640px] text-[14px] leading-[22px] text-ink-3">
-            This version of VISION runs every stage up to the finished blueprint; rendering it as documents is not built yet. The project waits here for {missing.length ? missing.join(", ") : "the missing steps"}, with its jobs queued, until they are added. Nothing is simulated.
+            The project waits here for {missing.length ? missing.join(", ") : "the missing steps"}, which this version of VISION does not run yet, with its jobs queued until they are added. Nothing is simulated.
           </p>
         )}
         {stopped && !notBuilt && <StageProblem projectId={view.id} status={w.status} reason={w.reason} />}
@@ -109,6 +110,16 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
           <p className="mt-4">
             <a href={`/projects/${view.id}?view=feasibility`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
               {w.state === "CP2" && w.status === "waiting" ? "Open Checkpoint 2 →" : w.state === "Validate" ? "See validation progress →" : "Read the feasibility verdict →"}
+            </a>
+          </p>
+        )}
+        {view.blueprint.render && (
+          <p className="mt-2">
+            <a href={`/projects/${view.id}?view=blueprint`} className="text-[14px] text-cyan underline-offset-4 hover:underline">
+              Read the blueprint →
+            </a>
+            <a href={`/projects/${view.id}?view=exports`} className="ml-5 text-[14px] text-cyan underline-offset-4 hover:underline">
+              Download it →
             </a>
           </p>
         )}
@@ -160,7 +171,7 @@ export function ProjectOverview({ view }: { view: ProjectView }) {
                   </article>
                 ))}
                 <p className="mt-4 text-[13px] text-ink-3">
-                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : part.sections[0] === 7 ? "Proposed by COGNITO, ORACLE and VERITAS. The evidence behind section 9 is under Research." : part.sections[0] === 13 ? "Proposed by ATLAS and NEXUS. The parts, decisions and scores are under Architecture." : part.sections[0] === 22 ? "Proposed by QUANTUM and VERITAS. The risk table is under Roadmap & tests." : "Proposed by EVOLVE, NEXUS and VERITAS; section 28 is assembled by VISION CORE. The roadmap and tests are under Roadmap & tests."} Tables for these sections come with the blueprint reader.
+                  {part.sections[0] === 1 ? "Proposed by GENESIS from your confirmed reconstruction." : part.sections[0] === 7 ? "Proposed by COGNITO, ORACLE and VERITAS. The evidence behind section 9 is under Research." : part.sections[0] === 13 ? "Proposed by ATLAS and NEXUS. The parts, decisions and scores are under Architecture." : part.sections[0] === 22 ? "Proposed by QUANTUM and VERITAS. The risk table is under Roadmap & tests." : "Proposed by EVOLVE, NEXUS and VERITAS; section 28 is assembled by VISION CORE. The roadmap and tests are under Roadmap & tests."} {view.blueprint.render ? "The tables for these sections are in the Blueprint." : "The tables for these sections come with the Blueprint, once it is rendered."}
                 </p>
               </div>
             )}

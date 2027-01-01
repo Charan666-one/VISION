@@ -261,3 +261,8 @@ export function architectureDiagrams(entities: readonly HoloEntity[], relations:
     .filter((d) => d.nodes.length > 0)
     .flatMap(split);
 }
+
+export * from "./document";
+export { assemble, available, range } from "./assemble";
+export { documentHtml, proseHtml } from "./html";
+export { documentMarkdown, imagePath } from "./markdown";

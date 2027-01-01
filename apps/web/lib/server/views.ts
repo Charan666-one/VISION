@@ -4,8 +4,9 @@ import { splitQuestion } from "@vision/genesis";
 import { BUILT_TASKS } from "@vision/worker";
 import { db } from "./db";
 import { availableHours, pert } from "@vision/engine-kit";
-import { architectureDiagrams, toMermaid, toTable } from "@vision/holo";
-import type { ArchitectureView, Check, EvolutionView, FinalizeView, Range, Ref, ImpactView, ProposalState, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
+import { architectureDiagrams, toMermaid, toTable, type BlueprintDocument } from "@vision/holo";
+import { latestRender, listExports } from "@vision/holo/store";
+import type { ArchitectureView, BlueprintStatus, Check, EvolutionView, FinalizeView, Range, Ref, ImpactView, ProposalState, DecisionView, EngineRun, ExcerptView, Item, Mark, Narrative, ProjectSummary, ProjectView, Question, ResearchView, StageStatus, UnderstandingStep, ValidationView, WorkflowView } from "../view";
 
 /** Types the research view shows (COGNITO and ORACLE); the perception view leaves them out. */
 const EVOLVE_TYPES = ["ArchitectureVariant", "Enhancement", "ImpactReport"];
@@ -185,7 +186,25 @@ export async function projectView(projectId: string): Promise<ProjectView | null
     evolution: await evolutionView(projectId, active, (PHASE[w?.state ?? "Intake"] ?? 0) >= 4),
     finalize: await finalizeView(projectId, active, liveRels),
     waitingFor: await waitingFor(projectId, w?.state ?? null),
+    blueprint: await blueprintStatus(projectId),
   };
+}
+
+async function blueprintStatus(projectId: string): Promise<BlueprintStatus> {
+  const { rows: [r] } = await db().query<{ render_number: number; model_version: number; created_at: Date; checks: { id: string; ok: boolean }[]; counts: Record<string, number> }>(
+    `SELECT render_number, model_version, created_at, checks, document->'counts' AS counts FROM renders WHERE project_id = $1 ORDER BY render_number DESC LIMIT 1`, [projectId]);
+  const { rows: nums } = await db().query<{ id: string; render_number: number }>(`SELECT id, render_number FROM renders WHERE project_id = $1`, [projectId]);
+  const num = new Map(nums.map((x) => [x.id, x.render_number]));
+  return {
+    render: r ? { number: r.render_number, modelVersion: r.model_version, createdAt: r.created_at.toISOString(), failedChecks: r.checks.filter((c) => !c.ok).map((c) => c.id), counts: r.counts } : null,
+    exports: (await listExports(db(), projectId)).map((e) => ({ id: e.id, format: e.format, status: e.status, renderNumber: num.get(e.render_id) ?? 0, filename: e.filename, size: e.size, error: e.error,
+      requestedAt: e.requested_at.toISOString(), finishedAt: e.finished_at?.toISOString() ?? null })),
+  };
+}
+
+/** The latest render's document model, for the Blueprint reader (only loaded on that screen). */
+export async function blueprintDocument(projectId: string): Promise<BlueprintDocument | null> {
+  return (await latestRender(db(), projectId))?.document ?? null;
 }
 
 async function finalizeView(projectId: string, active: StoredEntity[], rels: StoredRelation[]): Promise<FinalizeView> {

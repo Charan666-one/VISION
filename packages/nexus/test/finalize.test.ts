@@ -155,7 +155,7 @@ describe("Finalize", () => {
 
     expect(calls.sort()).toEqual(["cognito_refresh", "nexus_roadmap", "nexus_roadmap_narrative", "overview", "veritas_cover", "veritas_final_narratives", "veritas_tests"]);
     const w = (await getWorkflow(db, projectId))!;
-    // Render (HOLO's documents) is not built: its job waits, and the project is past every gate.
+    // Without HOLO in this handler set the Render job waits (HOLO has its own tests), and the project is past every gate.
     expect(w.state).toBe("Render");
     const { rows: jobs } = await db.query(`SELECT engine, task, status FROM jobs WHERE project_id = $1 AND stage = 'Render'`, [projectId]);
     expect(jobs).toEqual([{ engine: "HOLO", task: "render", status: "queued" }]);

@@ -253,6 +253,24 @@ export interface ProjectView {
   finalize: FinalizeView;
   /** Engines the current stage is waiting for that this version does not have yet. */
   waitingFor: string[];
+  blueprint: BlueprintStatus;
+}
+
+/** HOLO's renders and the files made from them (D38). */
+export interface BlueprintStatus {
+  render: { number: number; modelVersion: number; createdAt: string; failedChecks: string[]; counts: Record<string, number> } | null;
+  exports: ExportItem[];
+}
+export interface ExportItem {
+  id: string;
+  format: "pdf" | "docx" | "markdown";
+  status: "queued" | "running" | "succeeded" | "failed";
+  renderNumber: number;
+  filename: string | null;
+  size: number | null;
+  error: string | null;
+  requestedAt: string;
+  finishedAt: string | null;
 }
 
 export interface ProjectSummary {

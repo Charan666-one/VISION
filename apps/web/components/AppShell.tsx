@@ -15,7 +15,7 @@ export function AppShell({
   decision,
 }: {
   children: React.ReactNode;
-  project?: { id: string; name: string; stage: { done: number; waiting: boolean }; current: "overview" | "understanding" | "research" | "architecture" | "evolution" | "plan"; cp1Waiting: boolean; cp2Waiting?: boolean; cp3Waiting?: boolean; cp4Waiting?: boolean; designed?: boolean; evolving?: boolean; finalizing?: boolean };
+  project?: { id: string; name: string; stage: { done: number; waiting: boolean }; current: "overview" | "understanding" | "research" | "architecture" | "evolution" | "plan" | "blueprint" | "exports"; cp1Waiting: boolean; cp2Waiting?: boolean; cp3Waiting?: boolean; cp4Waiting?: boolean; designed?: boolean; evolving?: boolean; finalizing?: boolean; rendered?: boolean };
   sectionNav?: React.ReactNode;
   decision?: React.ReactNode;
 }) {
@@ -28,8 +28,8 @@ export function AppShell({
         { key: "analysis", label: "Analysis" },
         { key: "evolution", label: "Evolution", href: project.evolving ? `/projects/${project.id}?view=improvements` : undefined },
         { key: "plan", label: "Roadmap & tests", href: project.finalizing ? `/projects/${project.id}?view=plan` : undefined },
-        { key: "blueprint", label: "Blueprint" },
-        { key: "exports", label: "Exports & sharing" },
+        { key: "blueprint", label: "Blueprint", href: project.rendered ? `/projects/${project.id}?view=blueprint` : undefined },
+        { key: "exports", label: "Exports & sharing", href: project.rendered ? `/projects/${project.id}?view=exports` : undefined },
       ]
     : [];
 
@@ -71,7 +71,7 @@ export function AppShell({
                   {a.key === project.current && sectionNav && <div className="mb-2 ml-3 mt-1 border-l border-line pl-2">{sectionNav}</div>}
                 </div>
               ))}
-              <p className="mt-3 px-2.5 text-[11px] leading-4 text-ink-3/80">Muted areas open when their engines are built.</p>
+              <p className="mt-3 px-2.5 text-[11px] leading-4 text-ink-3/80">Muted areas open when their stage is reached or their engine is built.</p>
             </div>
           )}
         </nav>

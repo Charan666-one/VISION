@@ -280,7 +280,7 @@ function FinishDialog({ projectId, choices, shown, onClose }: { projectId: strin
           No proposal is adopted, so the design stays as you decided at Checkpoint 3. {n("rejected")} rejected, {n("deferred")} deferred and {n("proposed")} left open; all of them stay in the blueprint (§24–§25) with their impact.
         </p>
         <p className="mt-3 text-[14px] leading-[22px] text-ink-2">
-          Next, VISION finalises the blueprint (roadmap, final checks, documents). That stage is not built yet, so the project will wait there with its jobs queued.
+          Next, VISION finalises the blueprint (roadmap, tests, final checks) and HOLO assembles it, ready to read and download.
         </p>
         <FormError message={error} />
       </div>

@@ -3,5 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./store": "./src/server/render.ts"
+  },
+  "dependencies": {
+    "@vision/core": "0.1.0",
+    "docx": "^9.6.1",
+    "mermaid": "^13.0.0"
+  }
 }

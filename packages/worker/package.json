@@ -7,16 +7,17 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@vision/atlas": "0.1.0",
+    "@vision/cognito": "0.1.0",
     "@vision/core": "0.1.0",
+    "@vision/evolve": "0.1.0",
     "@vision/gateway": "0.1.0",
     "@vision/genesis": "0.1.0",
-    "@vision/cognito": "0.1.0",
-    "@vision/oracle": "0.1.0",
-    "@vision/research": "0.1.0",
-    "@vision/veritas": "0.1.0",
-    "@vision/quantum": "0.1.0",
-    "@vision/atlas": "0.1.0",
+    "@vision/holo": "0.1.0",
     "@vision/nexus": "0.1.0",
-    "@vision/evolve": "0.1.0"
+    "@vision/oracle": "0.1.0",
+    "@vision/quantum": "0.1.0",
+    "@vision/research": "0.1.0",
+    "@vision/veritas": "0.1.0"
   }
 }

@@ -6,13 +6,14 @@
  *   npx tsx apps/web/e2e/checkpoint1.ts [screenshot-dir]
  */
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
-import { mkdtempSync, mkdirSync, chownSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, chownSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPool, migrate, type Db } from "@vision/core";
 import type { Transport } from "@vision/gateway";
 import { engineHandlers, runWorker } from "@vision/worker";
+import { makeExport } from "@vision/holo/server";
 import { fakeModel } from "../../../packages/genesis/test/script";
 import { COGNITO_SCRIPT } from "../../../packages/cognito/test/script";
 import { ORACLE_SCRIPT } from "../../../packages/oracle/test/script";
@@ -66,7 +67,7 @@ async function main() {
   step("database ready");
 
   const stopWorker = new AbortController();
-  const worker = runWorker(db, engineHandlers(db, { transport: slowScripted(700), fetcher: fakeWeb().fetcher }), { idleMs: 300, signal: stopWorker.signal, log: () => {} });
+  const worker = runWorker(db, engineHandlers(db, { transport: slowScripted(700), fetcher: fakeWeb().fetcher }), { idleMs: 300, signal: stopWorker.signal, log: () => {}, exporter: makeExport });
   cleanups.push(async () => {
     stopWorker.abort();
     await worker;
@@ -315,10 +316,10 @@ async function main() {
   await page.getByText("Deferred", { exact: true }).waitFor();
   step("Checkpoint 4 finished: variant deferred, one enhancement rejected");
 
-  // Finalize runs (scripted): roadmap, tests, knowledge refresh, §1, audit; Render waits for HOLO
+  // Finalize runs (scripted): roadmap, tests, knowledge refresh, §1, audit; then HOLO renders the blueprint
   await page.goto(`${projectUrl}?view=plan`);
   await page.getByRole("heading", { name: "Roadmap & tests" }).waitFor();
-  await page.getByText("Finalized · documents not built yet").waitFor({ timeout: 120000 });
+  await page.getByText("Finalized · blueprint ready").waitFor({ timeout: 120000 });
   await page.getByText("Deadline fit", { exact: true }).waitFor();
   await page.getByText(/must-have requirements? (is|are) verified by at least one test/).waitFor();
   await page.getByText(/demonstrable/).first().waitFor();
@@ -330,11 +331,46 @@ async function main() {
   step("Finalize wrote the roadmap with the deadline fit, the test strategy with coverage, and section 28");
 
   await page.goto(`${projectUrl}?view=overview`);
-  await page.getByText("Waiting · engines not built yet").waitFor({ timeout: 30000 });
-  await page.getByText(/waits here for HOLO's render/).waitFor();
+  await page.getByText("Read the blueprint →").waitFor({ timeout: 30000 });
+  if (await page.getByText("Waiting · engines not built yet").count()) throw new Error("the overview still waits for an engine");
   for (const n of [1, 22, 23, 25, 26, 27, 28]) await page.getByText(`§${n}`, { exact: true }).first().waitFor({ timeout: 10000 });
   await shot("07i-overview-after-finalize");
-  step("overview shows all 28 sections and Render waiting for HOLO");
+  step("overview shows all 28 sections and the blueprint ready");
+
+  // The Blueprint reader: every section, a diagram with its table, the references and Appendix E
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blueprint" }).click();
+  await page.getByText("Rendered · version 1").waitFor();
+  const sectionHeads = page.locator("main section[id^='s'] h2");
+  if ((await sectionHeads.count()) !== 28) throw new Error(`expected 28 section headings, got ${await sectionHeads.count()}`);
+  await page.getByRole("heading", { name: "Appendix E. Method and provenance statement" }).waitFor();
+  await page.getByText(/cannot be removed \(D23\)/).waitFor();
+  await page.getByText("Design artefact — not for direct execution").first().waitFor();
+  await shot("07l-blueprint");
+  await page.locator("#s13").scrollIntoViewIfNeeded();
+  await page.locator("#s13 svg").first().waitFor({ timeout: 20000 });
+  await shot("07m-blueprint-architecture");
+  step("Blueprint reader shows all 28 sections, diagrams, references and Appendix E");
+
+  // Exports: make a PDF, a DOCX and a Markdown ZIP and download them
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Exports & sharing" }).click();
+  await page.getByRole("heading", { name: "Exports & sharing" }).waitFor();
+  if (await page.getByRole("button", { name: "Create read-only link" }).isEnabled()) throw new Error("sharing should be disabled");
+  for (const f of ["PDF", "DOCX", "Markdown"]) await page.getByRole("button", { name: `Make ${f}` }).click();
+  for (const f of ["PDF", "DOCX", "ZIP"]) await page.getByRole("link", { name: `Download ${f}` }).waitFor({ timeout: 120000 });
+  await shot("07n-exports");
+  const downloads: Record<string, Buffer> = {};
+  for (const f of ["PDF", "DOCX", "ZIP"]) {
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: `Download ${f}` }).click()]);
+    const path = join(shots, (dl as { suggestedFilename(): string }).suggestedFilename());
+    await (dl as { saveAs(p: string): Promise<void> }).saveAs(path);
+    downloads[f] = readFileSync(path);
+  }
+  if (downloads.PDF!.subarray(0, 5).toString() !== "%PDF-") throw new Error("the PDF download is not a PDF");
+  if (downloads.DOCX!.subarray(0, 2).toString() !== "PK" || downloads.ZIP!.subarray(0, 2).toString() !== "PK") throw new Error("the DOCX or ZIP download is not a ZIP container");
+  const { rows: ex } = await db.query(`SELECT format, status, counts FROM exports ORDER BY format`);
+  if (ex.map((e) => `${e.format}:${e.status}`).join(",") !== "docx:succeeded,markdown:succeeded,pdf:succeeded") throw new Error(`unexpected exports ${JSON.stringify(ex)}`);
+  if (new Set(ex.map((e) => JSON.stringify(e.counts))).size !== 1) throw new Error("the formats disagree on their counts");
+  step("PDF, DOCX and Markdown made by the worker and downloaded; the formats agree on their counts");
 
   const { rows: [n28] } = await db.query(`SELECT count(DISTINCT (payload->>'section')::int) AS n FROM entities WHERE type = 'SectionNarrative' AND status IN ('proposed', 'confirmed')`);
   if (Number(n28.n) !== 28) throw new Error(`expected 28 sections, got ${n28.n}`);

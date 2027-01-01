@@ -9,8 +9,10 @@ import { Feasibility, FeasibilityIndex } from "@/components/validation/Feasibili
 import { ARCHITECTURE_INDEX, ArchitectureDesign, AreaIndex, DECISIONS_INDEX, KeyDecisions } from "@/components/architecture/Architecture";
 import { EVOLVE_INDEX, Evolution } from "@/components/evolve/Evolution";
 import { PLAN_INDEX, Plan } from "@/components/finalize/Plan";
+import { Blueprint, BlueprintIndex } from "@/components/blueprint/Blueprint";
+import { Exports } from "@/components/blueprint/Exports";
 import { currentUser } from "@/lib/server/db";
-import { projectOwner, projectView } from "@/lib/server/views";
+import { blueprintDocument, projectOwner, projectView } from "@/lib/server/views";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const designed = w.checkpointsDone >= 2;
   const evolving = w.checkpointsDone >= 3;
   const finalizing = w.checkpointsDone >= 4;
+  const rendered = view.blueprint.render !== null;
   const beforeCp1 = w.state === "Intake" || w.state === "Clarify";
   // After Checkpoint 1 the reconstruction stays readable (and editable by you) under Understanding.
   const screen = beforeCp1
@@ -49,6 +52,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             ? "feasibility"
             : (requested === "decisions" || (atCp3 && !requested)) && designed
               ? "decisions"
+              : (requested === "blueprint" || (w.state === "Ready" && !requested)) && rendered
+                ? "blueprint"
+                : requested === "exports" && rendered
+                ? "exports"
               : (requested === "plan" || (w.state === "Finalize" && !requested)) && finalizing
                 ? "plan"
                 : (requested === "improvements" || (atCp4 && !requested)) && evolving
@@ -57,13 +64,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   ? "architecture"
                   : "overview";
   const stage = { done: w.checkpointsDone, waiting: w.status === "waiting" };
+  const doc = screen === "blueprint" ? await blueprintDocument(id) : null;
 
   return (
     <AppShell
-      project={{ id, name, stage, current: screen === "overview" ? "overview" : screen === "research" || screen === "feasibility" ? "research" : screen === "decisions" || screen === "architecture" ? "architecture" : screen === "improvements" ? "evolution" : screen === "plan" ? "plan" : "understanding", cp1Waiting: atCp1, cp2Waiting: atCp2, cp3Waiting: atCp3, cp4Waiting: atCp4, designed, evolving, finalizing }}
+      project={{ id, name, stage, current: screen === "overview" ? "overview" : screen === "research" || screen === "feasibility" ? "research" : screen === "decisions" || screen === "architecture" ? "architecture" : screen === "improvements" ? "evolution" : screen === "plan" ? "plan" : screen === "blueprint" ? "blueprint" : screen === "exports" ? "exports" : "understanding", cp1Waiting: atCp1, cp2Waiting: atCp2, cp3Waiting: atCp3, cp4Waiting: atCp4, designed, evolving, finalizing, rendered }}
       sectionNav={
         screen === "perception" ? <PerceptionIndex /> : screen === "research" ? <ResearchIndex /> : screen === "feasibility" ? <FeasibilityIndex />
-          : screen === "decisions" ? <AreaIndex entries={DECISIONS_INDEX} /> : screen === "architecture" ? <AreaIndex entries={ARCHITECTURE_INDEX} /> : screen === "improvements" ? <AreaIndex entries={EVOLVE_INDEX} /> : screen === "plan" ? <AreaIndex entries={PLAN_INDEX} /> : undefined
+          : screen === "decisions" ? <AreaIndex entries={DECISIONS_INDEX} /> : screen === "architecture" ? <AreaIndex entries={ARCHITECTURE_INDEX} /> : screen === "improvements" ? <AreaIndex entries={EVOLVE_INDEX} /> : screen === "plan" ? <AreaIndex entries={PLAN_INDEX} /> : screen === "blueprint" && doc ? <BlueprintIndex doc={doc} /> : undefined
       }
     >
       <LiveRefresh projectId={id} />
@@ -77,6 +85,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {screen === "architecture" && <ArchitectureDesign view={view} />}
       {screen === "improvements" && <Evolution view={view} waiting={atCp4} />}
       {screen === "plan" && <Plan view={view} />}
+      {screen === "blueprint" && doc && <Blueprint doc={doc} exportsHref={`/projects/${id}?view=exports`} />}
+      {screen === "exports" && <Exports projectId={id} status={view.blueprint} />}
       {screen === "overview" && <ProjectOverview view={view} />}
     </AppShell>
   );

@@ -15,6 +15,7 @@ import {
   listActive,
   type SubmitResult,
 } from "@vision/core";
+import { requestExport, EXPORT_FORMATS, type ExportFormat } from "@vision/holo/store";
 import { currentUser, db } from "@/lib/server/db";
 import { projectOwner } from "@/lib/server/views";
 import { ADDABLE, DEFAULTS, parseValues } from "@/lib/fields";
@@ -273,6 +274,20 @@ export async function decideCp3Action(projectId: string, choices: Record<string,
     });
     revalidatePath(`/projects/${projectId}`);
     revalidatePath("/projects");
+    return { ok: true };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+// ---------------------------------------------------------------- Exports (HOLO, D38)
+
+export async function requestExportAction(projectId: string, format: ExportFormat): Promise<ActionResult> {
+  try {
+    await own(projectId);
+    if (!EXPORT_FORMATS.includes(format)) return { ok: false, error: "Unknown format." };
+    await requestExport(db(), projectId, format);
+    revalidatePath(`/projects/${projectId}`);
     return { ok: true };
   } catch (err) {
     return failure(err);
