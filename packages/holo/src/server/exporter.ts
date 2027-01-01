@@ -21,7 +21,7 @@ export const makeExport: Exporter = async (doc: BlueprintDocument, format: Expor
   try {
     if (format === "pdf") {
       const drawn = await drawDiagrams(browser, doc, { png: false });
-      const html = documentHtml(doc, new Map([...drawn].map(([k, v]) => [k, v.svg])));
+      const html = documentHtml(doc, new Map([...drawn].map(([k, v]) => [k, { svg: v.svg, landscape: v.landscape }])));
       return { filename: fileName(doc, "pdf"), mime: "application/pdf", bytes: await printPdf(browser, html, doc), counts: countsOf(doc) };
     }
     const drawn = await drawDiagrams(browser, doc);

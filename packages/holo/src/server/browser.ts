@@ -37,6 +37,8 @@ export async function launch(): Promise<Browser> {
 
 export interface DrawnDiagram {
   svg: string;
+  /** Printed on its own landscape page: too wide to read on a portrait one. */
+  landscape: boolean;
   png: Buffer;
   /** CSS pixels of the PNG at scale 1. */
   width: number;
@@ -51,12 +53,17 @@ export function diagramsOf(doc: BlueprintDocument): { id: string; mermaid: strin
     .flatMap((b) => (b.kind === "diagram" ? [{ id: b.id, mermaid: b.mermaid, label: `${b.caption}. ${b.description}` }] : []));
 }
 
-/** How large a diagram prints on an A4 page (about 680 × 900 CSS pixels), from its SVG viewBox. */
-export function printScale(svg: string): number {
+/** The box a diagram prints in, in CSS pixels: A4 portrait or landscape, less margins, caption and header. */
+const PORTRAIT = { w: 680, h: 860 };
+const LANDSCAPE = { w: 985, h: 560 };
+/** How large a diagram prints in a box (1 = natural size), from its SVG viewBox. */
+export function printScale(svg: string, box = PORTRAIT): number {
   const m = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(svg);
   if (!m) return 1;
-  return Math.min(1, 680 / Number(m[1]), 900 / Number(m[2]));
+  return Math.min(1, box.w / Number(m[1]), box.h / Number(m[2]));
 }
+/** Below this scale the labels are too small to read on a portrait page. */
+const READABLE = 0.6;
 
 /** Draws every diagram of a document; a diagram Mermaid cannot draw is left out (its table still prints). */
 export async function drawDiagrams(browser: Browser, doc: BlueprintDocument, opts: { png?: boolean } = {}): Promise<Map<string, DrawnDiagram>> {
@@ -86,10 +93,17 @@ export async function drawDiagrams(browser: Browser, doc: BlueprintDocument, opt
       let svg = await draw(d.mermaid);
       if (!svg) continue;
       // A left-to-right flowchart too wide for the page is drawn top to bottom when that is larger in print.
+      let landscape = false;
       if (d.mermaid.startsWith("flowchart LR")) {
         const tall = await draw(d.mermaid.replace(/^flowchart LR/, "flowchart TB"));
-        if (tall && printScale(tall) > printScale(svg) * 1.15) svg = tall;
-      }
+        // The largest print of the two directions on a portrait page, or of either on a landscape page.
+        const options = [{ svg, landscape: false }, ...(tall ? [{ svg: tall, landscape: false }] : [])];
+        for (const o of [...options]) options.push({ svg: o.svg, landscape: true });
+        const scale = (o: { svg: string; landscape: boolean }) => printScale(o.svg, o.landscape ? LANDSCAPE : PORTRAIT);
+        const portrait = options.filter((o) => !o.landscape).sort((a, b) => scale(b) - scale(a))[0]!;
+        const wide = options.filter((o) => o.landscape).sort((a, b) => scale(b) - scale(a))[0]!;
+        ({ svg, landscape } = scale(portrait) >= READABLE || scale(wide) < scale(portrait) * 1.2 ? portrait : wide);
+      } else landscape = printScale(svg) < READABLE && printScale(svg, LANDSCAPE) >= printScale(svg) * 1.2;
       let png: Buffer = Buffer.alloc(0);
       let width = 0;
       let height = 0;
@@ -101,7 +115,7 @@ export async function drawDiagrams(browser: Browser, doc: BlueprintDocument, opt
         height = Math.ceil(box.height);
         png = await el.screenshot({ type: "png" });
       }
-      out.set(d.id, { svg, png, width, height });
+      out.set(d.id, { svg, landscape, png, width, height });
     }
   } finally {
     await page.close();

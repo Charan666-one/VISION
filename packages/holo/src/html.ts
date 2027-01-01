@@ -32,7 +32,10 @@ const KEYLIKE = /^\s*[A-Z]{2,4}-\d{3}\s*$/;
 
 const CALLOUT_TITLE: Record<string, string> = { verdict: "Verdict", artefact: "Design artefact", gap: "Gap", na: "Not applicable", assumption: "Relies on an assumption", override: "Your choice differs from VISION's recommendation" };
 
-export function blockHtml(b: Block, svg: ReadonlyMap<string, string>): string {
+/** A drawn diagram: its SVG, and whether it prints on its own landscape page. */
+export type DrawnSvg = { svg: string; landscape: boolean };
+
+export function blockHtml(b: Block, svg: ReadonlyMap<string, DrawnSvg>): string {
   switch (b.kind) {
     case "narrative": return `<div class="narrative">${markHtml(b.mark)}${proseHtml(b.text)}</div>`;
     case "paragraph": return `<p>${esc(b.text)}</p>`;
@@ -43,8 +46,9 @@ export function blockHtml(b: Block, svg: ReadonlyMap<string, string>): string {
     case "callout": return `<aside class="callout callout-${b.type}" role="note"><strong>${CALLOUT_TITLE[b.type]}.</strong> ${esc(b.text)}</aside>`;
     case "entries": return b.items.map((e) => `<div class="entry"><h5>${markHtml(e.mark)} ${esc(e.title)} <span class="key">${esc(e.key)}</span>${citesHtml(e.cites)}</h5><dl>${e.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join("")}</dl></div>`).join("");
     case "diagram": {
-      const pic = svg.get(b.id);
-      return `<figure class="diagram" role="img" aria-label="${esc(`${b.caption}. ${b.description}`)}">${pic ?? `<pre class="mermaid-src">${esc(b.mermaid)}</pre>`}
+      const drawn = svg.get(b.id);
+      const pic = drawn?.svg;
+      return `<figure class="diagram${drawn?.landscape ? " landscape" : ""}" role="img" aria-label="${esc(`${b.caption}. ${b.description}`)}">${pic ?? `<pre class="mermaid-src">${esc(b.mermaid)}</pre>`}
 <figcaption><span class="num">${esc(b.id)}</span> ${esc(b.caption)}. ${esc(b.description)} The same content follows as a table.</figcaption></figure>${tableHtml(b.table)}`;
     }
   }
@@ -72,7 +76,11 @@ ul { margin: 0 0 3mm; padding-left: 5mm; }
 figure { margin: 0 0 5mm; }
 figcaption { font-size: 8.5pt; color: #4a5568; margin: 0 0 1.5mm; }
 figure.diagram figcaption { margin-top: 2mm; }
-figure.diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+figure.diagram svg { max-width: 100%; max-height: 228mm; width: auto; height: auto; display: block; margin: 0 auto; }
+figure.diagram { break-inside: avoid; }
+@page wide { size: A4 landscape; margin: 16mm 18mm 16mm 18mm; }
+figure.diagram.landscape { page: wide; break-before: page; break-after: page; }
+figure.diagram.landscape svg { max-height: 150mm; }
 .mermaid-src { font-size: 8pt; background: #f4f6fa; padding: 3mm; white-space: pre-wrap; }
 table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
 thead { display: table-header-group; }
@@ -102,7 +110,7 @@ figure.short { break-inside: avoid; }
 .appendix { break-before: page; }
 `;
 
-export function documentHtml(doc: BlueprintDocument, svg: ReadonlyMap<string, string> = new Map()): string {
+export function documentHtml(doc: BlueprintDocument, svg: ReadonlyMap<string, DrawnSvg> = new Map()): string {
   const m = doc.meta;
   const blocks = (bs: Block[]) => bs.map((b) => blockHtml(b, svg)).join("\n");
   const control: [string, string][] = [
